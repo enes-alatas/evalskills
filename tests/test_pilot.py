@@ -64,35 +64,51 @@ def test_bad_rows_are_refused(tmp_path, line):
 # --- statuses: never a fabricated score ---
 
 
-def lift_dir(tmp_path, data, agent="opencode"):
-    d = tmp_path / "out" / "demo" / "20261112_000000_1_abc" / agent  # <skill>/<run>/<agent>, as SkillEvaluator writes
+def lift_dir(tmp_path, data, agent="opencode", with_status="succeeded", without_status="succeeded"):
+    """SkillEvaluator's real layout and shapes (collector.py at d136a597): <skill>/<run>/<agent>/lift.json with its
+    overall at the top level and no execution status, which each arm's summary.json carries (#272)."""
+    d = tmp_path / "out" / "demo" / "20261112_000000_1_abc" / agent
     d.mkdir(parents=True)
     (d / "lift.json").write_text(json.dumps(data))
+    for arm, status in (("with-skill", with_status), ("without-skill", without_status)):
+        if status is not None:
+            (d / arm).mkdir()
+            (d / arm / "summary.json").write_text(json.dumps({"execution_status": status, "overall_score": 0.5}))
     return tmp_path / "out"
 
 
+SHIPPED_LIFT = {  # as SkillEvaluator writes it: per-metric rows, overall, basis; no execution_status
+    "goal_accuracy": {"with_skill": 1.0, "without_skill": 0.0, "delta": 1.0},
+    "overall": {"with_skill": 0.8, "without_skill": 0.5, "delta": 0.3},
+    "basis": {"paired_cases": 1},
+}
+
+
 def test_lift_is_read_as_written(tmp_path):
-    out = lift_dir(
-        tmp_path,
-        {"execution_status": "succeeded", "lift": {"overall": {"with_skill": 0.8, "without_skill": 0.5, "delta": 0.3}}},
-    )
-    assert pilot.read_lift(out) == {
+    assert pilot.read_lift(lift_dir(tmp_path, SHIPPED_LIFT)) == {
         "opencode": {"execution_status": "succeeded", "with_skill": 0.8, "without_skill": 0.5, "lift": 0.3}
     }
 
 
+def test_a_finished_run_with_a_lift_is_completed_not_failed(tmp_path):
+    """#272: lift.json has no execution_status, so reading it from there recorded every finished run failed."""
+    assert pilot.status_of(0, pilot.read_lift(lift_dir(tmp_path, SHIPPED_LIFT))) == ("completed", None)
+
+
 @pytest.mark.parametrize(
-    "exit_code, data, status",
+    "exit_code, data, arms, status",
     [
-        (None, None, "failed"),  # timed out
-        (1, None, "failed"),  # no lift.json
-        (0, {"execution_status": "failed", "lift": {}}, "failed"),
-        (0, {"execution_status": "succeeded", "lift": {"overall": {"with_skill": 0.7}}}, "inconclusive"),
-        (0, {"execution_status": "succeeded", "lift": {"overall": {"with_skill": 0.7, "delta": 0.0}}}, "completed"),
+        (None, None, None, "failed"),  # timed out
+        (1, None, None, "failed"),  # no lift.json
+        (0, SHIPPED_LIFT, ("failed", "succeeded"), "failed"),
+        (0, SHIPPED_LIFT, ("succeeded", None), "failed"),  # an arm without its summary is never taken as succeeded
+        (0, {"goal_accuracy": {"delta": 1.0}}, ("succeeded", "succeeded"), "inconclusive"),  # no overall
+        (0, {"overall": {"with_skill": 0.7}}, ("succeeded", "succeeded"), "inconclusive"),  # no delta
+        (0, {"overall": {"with_skill": 0.7, "without_skill": 0.7, "delta": 0.0}}, ("succeeded",) * 2, "completed"),
     ],
 )
-def test_status_never_invents_a_score(tmp_path, exit_code, data, status):
-    lift = pilot.read_lift(lift_dir(tmp_path, data)) if data else {}
+def test_status_never_invents_a_score(tmp_path, exit_code, data, arms, status):
+    lift = pilot.read_lift(lift_dir(tmp_path, data, with_status=arms[0], without_status=arms[1])) if data else {}
     got, reason = pilot.status_of(exit_code, lift)
     assert got == status
     assert (reason is None) == (status == "completed")
@@ -432,7 +448,7 @@ def test_leftover_containers_and_networks_are_removed_through_the_proxy(tmp_path
 
 def test_lift_is_never_read_through_a_link(tmp_path):
     (tmp_path / "real" / "opencode").mkdir(parents=True)
-    (tmp_path / "real" / "opencode" / "lift.json").write_text('{"execution_status": "succeeded"}')
+    (tmp_path / "real" / "opencode" / "lift.json").write_text(json.dumps(SHIPPED_LIFT))
     (tmp_path / "out" / "demo").mkdir(parents=True)
     (tmp_path / "out" / "demo" / "x").symlink_to(tmp_path / "real")
     assert pilot.read_lift(tmp_path / "out") == {}

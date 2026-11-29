@@ -173,15 +173,21 @@ def _read_json(path: Path, out: Path):
 
 
 def read_lift(out: Path) -> dict:
-    """What SkillEvaluator wrote: execution status and the overall arm scores and lift, per agent. Nothing derived."""
+    """What SkillEvaluator wrote: execution status and the overall arm scores and lift, per agent. Nothing derived.
+
+    lift.json holds the lift itself, its overall at the top level, and no execution status (#272). The status is
+    each arm's own, from its summary.json: succeeded only when both arms say so."""
     found = {}
     for lift in sorted(out.glob(f"{AGENT_DIRS}/lift.json")):
         data = _read_json(lift, out)
         if not isinstance(data, dict):
             continue
-        overall = (data.get("lift") or {}).get("overall") or {}
+        overall = data.get("overall") if isinstance(data.get("overall"), dict) else {}
+        arms = [_read_json(lift.parent / arm / "summary.json", out) for arm in ("with-skill", "without-skill")]
+        with_skill, baseline = (a.get("execution_status") if isinstance(a, dict) else None for a in arms)
+        both = with_skill == baseline == "succeeded"
         found[lift.parent.name] = {
-            "execution_status": data.get("execution_status"),
+            "execution_status": "succeeded" if both else f"with-skill {with_skill}, baseline {baseline}",
             "with_skill": overall.get("with_skill"),
             "without_skill": overall.get("without_skill"),
             "lift": overall.get("delta"),
