@@ -58,7 +58,9 @@ reported as a result. A pilot run whose skill the agent never activated is `inco
 SkillEvaluator itself judges it: both arms ran and were graded, but there is no lift to measure (#265, E17). For
 systematic-debugging with this agent and model, the skill was installed and loaded but never called (E19). So there
 the status describes how the agent used the skill, not a pipeline fault. Another never-activated run is read the same
-way only once its own install has been checked.
+way only once its own install has been checked. A pilot run that is `failed` because the agent's harness (opencode)
+crashed after the agent's final step says so in its reason (#278, E21). It has no score either way, and it's no
+evidence about the skill: the agent finished, but the trial was never graded.
 
 From 2026-11-20 (#236), the pilot's trials have open web access. The agent and the skill could reach any public
 site, including published solutions to the pilot's cases: QuixBugs' fixed programs are public. Until a pilot result

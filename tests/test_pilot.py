@@ -862,3 +862,106 @@ def test_a_skill_without_cases_gets_skillevaluators_starter_case(tmp_path):
     skill = tmp_path / "skill"
     skill.mkdir()
     assert tier3.cases_label(skill, None) == tier3.CASES_STARTER
+
+
+# --- an agent harness crash after the agent's final step (#271, #278) ---
+
+NONZERO = (
+    "Traceback (most recent call last):\n"
+    '  File "/opt/skillevaluator/.venv/lib/python3.13/site-packages/harbor/agents/installed/base.py", line 999\n'
+    "    raise self._classify_exec_error(command, result)\n"
+    "harbor.agents.installed.base.NonZeroAgentExitCodeError: Command failed (exit 1): opencode run --format=json -- "
+    "'Fix the bug.\n' 2>&1 </dev/null | stdbuf -oL tee /logs/agent/opencode.txt\n"
+    'stdout: {"type":"step_start","part":{"type":"step-start"}}\n'
+    '{"type":"step_finish","part":{"reason":"stop","type":"step-finish"}}\n'
+    "\n"
+    "stderr: None\n"
+)
+TIMEOUT = (
+    "TimeoutError\n\nThe above exception was the direct cause of the following exception:\n\n"
+    "harbor.trial.errors.AgentTimeoutError: Agent execution timed out after 300.0 seconds\n"
+)
+EPIPE_TEXT = (
+    "50 |     throw er;\n                ^\nerror: EPIPE: broken pipe, write\n"
+    "      at emitError (node:events:50:13)\n      at emitErrorNT (internal:streams/destroy:88:12)\n"
+)
+TOOL_STEP = '{"type":"step_finish","part":{"reason":"tool-calls","type":"step-finish"}}\n'
+FINAL_STEP = (
+    '{"type":"text","part":{"type":"text","text":"Fixed."}}\n'
+    '{"type":"step_finish","part":{"reason":"stop","type":"step-finish"}}\n'
+)
+
+
+def harbor_trial(tmp_path, name, exception, agent_output, job="demo-opencode-with"):
+    """Harbor's kept layout (#254): <skill>/<run>/_harbor-jobs/<job>/<trial>/{exception.txt,agent/opencode.txt}."""
+    trial = tmp_path / "out" / "demo" / "20261127_170519_1_abc" / "_harbor-jobs" / job / name
+    (trial / "agent").mkdir(parents=True)
+    (trial / "exception.txt").write_text(exception)
+    if agent_output is not None:
+        (trial / "agent" / "opencode.txt").write_text(agent_output)
+    return tmp_path / "out"
+
+
+def test_a_crash_after_the_final_step_is_named_and_stays_failed(tmp_path):
+    out = harbor_trial(tmp_path, "case__a", NONZERO, TOOL_STEP + EPIPE_TEXT + FINAL_STEP)  # as #271 found it
+    assert pilot.harness_crashes(out) == 1
+    status, reason = pilot.status_of(1, {}, harness_crashed=pilot.harness_crashes(out))
+    assert status == "failed" and "harness crashed after the agent's final step in 1 trial" in reason
+
+
+@pytest.mark.parametrize(
+    "exception, agent_output",
+    [
+        (TIMEOUT, TOOL_STEP + EPIPE_TEXT + FINAL_STEP),  # another error ended the trial
+        (NONZERO, TOOL_STEP + FINAL_STEP),  # no EPIPE: a plain non-zero exit
+        (NONZERO, FINAL_STEP + EPIPE_TEXT + TOOL_STEP),  # the agent hadn't finished
+        (NONZERO, EPIPE_TEXT),  # no events at all
+        (NONZERO, None),  # no agent output kept
+        (
+            NONZERO.replace("Traceback", "ValueError: raised first\n\nTraceback", 1).replace(
+                "harbor.agents.installed.base.NonZeroAgentExitCodeError", "ValueError", 1
+            ),
+            TOOL_STEP + EPIPE_TEXT + FINAL_STEP,
+        ),  # another exception ended the trial
+    ],
+)
+def test_anything_short_of_that_crash_keeps_its_own_reason(tmp_path, exception, agent_output):
+    out = harbor_trial(tmp_path, "case__a", exception, agent_output)
+    assert pilot.harness_crashes(out) is None
+    assert pilot.status_of(1, {}, harness_crashed=None) == ("failed", "no lift.json (exit 1)")
+
+
+def test_one_other_failure_in_the_run_keeps_the_run_reason(tmp_path):
+    harbor_trial(tmp_path, "case__a", NONZERO, TOOL_STEP + EPIPE_TEXT + FINAL_STEP)
+    out = harbor_trial(tmp_path, "case__b", TIMEOUT, TOOL_STEP, job="demo-opencode-without")
+    assert pilot.harness_crashes(out) is None
+
+
+def test_no_exception_means_no_crash(tmp_path):
+    (tmp_path / "out" / "demo").mkdir(parents=True)
+    assert pilot.harness_crashes(tmp_path / "out") is None
+
+
+def test_the_crash_is_never_read_through_a_link(tmp_path):
+    real = tmp_path / "real.txt"
+    real.write_text(TOOL_STEP + EPIPE_TEXT + FINAL_STEP)
+    out = harbor_trial(tmp_path, "case__a", NONZERO, None)
+    (next(out.glob("*/*/_harbor-jobs/*/*")) / "agent" / "opencode.txt").symlink_to(real)
+    assert pilot.harness_crashes(out) is None
+
+
+def test_the_crash_reason_never_overrides_a_lift_a_timeout_or_a_stop(tmp_path):
+    lift = pilot.read_lift(lift_dir(tmp_path, SHIPPED_LIFT))
+    assert pilot.status_of(0, lift, harness_crashed=1) == ("completed", None)
+    assert pilot.status_of(None, {}, harness_crashed=1) == ("failed", "timed out")
+    assert (
+        pilot.status_of(None, {}, stopped="stopped by the operator", harness_crashed=1)[1] == "stopped by the operator"
+    )
+
+
+@pytest.mark.parametrize("printed", ["TypeError: x", "harbor.trial.errors.AgentTimeoutError: y"])
+def test_what_the_agent_printed_after_stdout_is_not_what_was_raised(tmp_path, printed):
+    """Harbor's stdout/stderr sections hold the agent pipeline's own output: a trace line there was never raised."""
+    exception = NONZERO.replace("\n\nstderr: None", f"\n{printed}\n\nstderr: None")
+    out = harbor_trial(tmp_path, "case__a", exception, TOOL_STEP + EPIPE_TEXT + FINAL_STEP)
+    assert pilot.harness_crashes(out) == 1
