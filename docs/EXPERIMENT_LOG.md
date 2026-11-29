@@ -340,3 +340,26 @@
 - -> For systematic-debugging, "never activated" is how that agent and model used the skill, not a pipeline bug.
   No code change. The
   run stays `inconclusive` with no score (E17), and METHODOLOGY now says what that status means.
+
+## E20 — starter-case smoke runs of the seven own-case skills (2026-11-28, #121, #272)
+- On main `5f6c0fd`, with `--autopilot` (#268). One smoke run per skill: pdf, xlsx, code-review-and-quality,
+  requesting-code-review, frontend-design, react-best-practices and frontend-ui-engineering. Each ran on
+  SkillEvaluator's one starter case, with both arms and open egress. The case was written by
+  nemotron-3.5-super-vl-120b-a12b in 7 to 10 s. The whole series took about 50 minutes, and no record has a score.
+- **The starter path works.** Every skill got its case and reached the agent step.
+- **3 skills never activated** (pdf, xlsx and code-review-and-quality). They were recorded `inconclusive`, as E17
+  says. Their installs haven't been checked the way E19 checked systematic-debugging's.
+- **3 finished with a lift, and all 3 were recorded `failed` ("execution_status None")** (requesting-code-review,
+  frontend-design and react-best-practices). `read_lift` took the execution status and overall from where
+  SkillEvaluator doesn't write them. `lift.json` has no execution status, and its overall sits at the top level, not
+  under `lift`. The test fixtures had invented that shape, so even a full run would never have been recorded
+  `completed`. No published result was affected: smoke runs are never reported.
+- What the finished runs show, as smoke checks only (no lift is read from a smoke run):
+  - In frontend-design and react-best-practices, both arms passed the one case. SkillEvaluator notes that such an
+    eval can't separate the arms.
+  - requesting-code-review's starter case pointed at code the workspace didn't contain. The with-skill agent asked
+    for it, which is a weakness of that model-written case.
+- **frontend-ui-engineering failed.** The with-skill agent hit the 300 s agent timeout, as the baseline of
+  debugging-and-error-recovery did (E18).
+- -> `read_lift` now takes each arm's status from its own `summary.json` (succeeded only if both are) and the overall
+  from the top of `lift.json`, and the fixtures use SkillEvaluator's real shapes (#272).
