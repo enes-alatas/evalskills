@@ -364,3 +364,18 @@
   - **Correction (2026-11-29):** this line first said only the with-skill arm timed out (#275).
 - -> `read_lift` now takes each arm's status from its own `summary.json` (succeeded only if both are) and the overall
   from the top of `lift.json`, and the fixtures use SkillEvaluator's real shapes (#272).
+
+## E21 — the EPIPE agent failures are opencode crashing after the agent's final step (2026-11-29, #271, #278)
+- Three read-only checks of kept reports on the host: Harbor's `exception.txt` files, and one trial's full agent
+  output (`agent/opencode.txt`). No run, no spend.
+- The one kept crash on the current model is debugging-and-error-recovery's with-skill smoke trial from 2026-11-27
+  (E18). Harbor raised `NonZeroAgentExitCodeError` (exit 1) from `opencode run … 2>&1 | stdbuf -oL tee …`. The agent
+  output shows an unhandled `error: EPIPE: broken pipe, write` from opencode 1.19.6's runtime (`emitError`,
+  `internal:streams/destroy`). After it, the agent checked its own fix, gave its final answer and ended with
+  `step_finish`, `reason: stop`. Only then did the command return 1.
+- `tee` kept receiving output after the error, so the broken pipe was inside opencode, not Harbor's `| tee`.
+  opencode's own log has no line for it.
+- Run 11's two EPIPE trials (E15) predate kept job folders (#254), so their agent output is gone.
+- -> Such a trial stays `failed`, with no score and no retry, because retrying would change how repeats count. When
+  every errored trial in a run is this crash, the record's reason says the harness crashed after the agent's final
+  step (#278).

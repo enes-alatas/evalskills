@@ -31,6 +31,7 @@ import fcntl
 import json
 import os
 import pwd
+import re
 import shutil
 import signal
 import subprocess
@@ -159,6 +160,12 @@ def usage(run_id: str) -> dict | None:
 # Where SkillEvaluator writes an agent's results under its --output (#265): <skill>/<run>/<agent>/. The CLI adds the
 # skill's name (cli.py) and the runner a run folder (runner._reserve_run_dir), at the pinned d136a597.
 AGENT_DIRS = "*/*/*"
+# Harbor's own trial folders, kept under the run by --harbor-keep-jobs (#254): <skill>/<run>/_harbor-jobs/<job>/<trial>/
+HARBOR_TRIALS = "*/*/_harbor-jobs/*/*"
+NONZERO_EXIT = "harbor.agents.installed.base.NonZeroAgentExitCodeError"
+EPIPE = "error: EPIPE: broken pipe, write"
+TAIL_BYTES = 256 * 1024
+EXCEPTION_LINE = re.compile(r"^[A-Za-z_][\w.]*(Error|Exception): ")
 
 
 def _read_json(path: Path, out: Path):
@@ -170,6 +177,55 @@ def _read_json(path: Path, out: Path):
         return json.loads(path.read_text())
     except (OSError, ValueError):
         return None
+
+
+def _tail(path: Path, out: Path, limit: int = TAIL_BYTES) -> str | None:
+    """The last limit bytes of a text file under out, never read through a link. None when absent or a link."""
+    rel = path.relative_to(out)
+    if any((out / Path(*rel.parts[: i + 1])).is_symlink() for i in range(len(rel.parts))):
+        return None
+    try:
+        with path.open("rb") as f:
+            f.seek(max(0, path.stat().st_size - limit))
+            return f.read().decode("utf-8", "replace")
+    except OSError:
+        return None
+
+
+def _finished_then_epipe(exception: str | None, agent_output: str | None) -> bool:
+    """The opencode crash #271 found: Harbor saw a non-zero exit, opencode printed an unhandled EPIPE, and the agent's
+    last event is its final step (step_finish, reason stop). All three, or it isn't this crash."""
+    if not exception or not agent_output:
+        return False
+    # Harbor appends the command's own stdout/stderr after the traceback; what the agent printed there is not raised
+    traceback = exception.split("\nstdout: ", 1)[0]
+    raised = [line for line in traceback.splitlines() if EXCEPTION_LINE.match(line)]
+    if not raised or not raised[-1].startswith(f"{NONZERO_EXIT}:"):  # the last one raised is what ended the trial
+        return False
+    if EPIPE not in agent_output:
+        return False
+    last = None
+    for line in agent_output.splitlines():
+        try:
+            event = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(event, dict):
+            last = event
+    part = (last or {}).get("part")
+    return (last or {}).get("type") == "step_finish" and isinstance(part, dict) and part.get("reason") == "stop"
+
+
+def harness_crashes(out: Path) -> int | None:
+    """How many trials failed only because the agent harness crashed after the agent's final step (#278). None unless
+    every trial Harbor recorded an exception for is that crash: a run with any other failure keeps its own reason."""
+    found = 0
+    for exc in sorted(out.glob(HARBOR_TRIALS + "/exception.txt")):
+        agent_output = _tail(exc.parent / "agent" / "opencode.txt", out)
+        if not _finished_then_epipe(_tail(exc, out), agent_output):
+            return None
+        found += 1
+    return found or None
 
 
 def read_lift(out: Path) -> dict:
@@ -218,6 +274,7 @@ def status_of(
     unsupported: bool = False,
     stopped: str | None = None,
     skill_never_activated: bool = False,
+    harness_crashed: int | None = None,
 ) -> tuple[str, str | None]:
     """completed only when SkillEvaluator says the run succeeded and reports a lift; never a zero for a gap."""
     if unsupported and not lift:
@@ -226,6 +283,11 @@ def status_of(
         return "failed", stopped or "timed out"
     if not lift and exit_code == 0 and skill_never_activated:
         return "inconclusive", "skill never activated (SkillEvaluator's verdict); no lift to measure"
+    if not lift and harness_crashed:
+        return "failed", (
+            f"agent harness crashed after the agent's final step in {harness_crashed} trial(s) (opencode EPIPE, #271); "
+            "not a skill result"
+        )
     if not lift:
         return "failed", f"no lift.json (exit {exit_code})"
     agent = next(iter(lift.values()))
@@ -250,7 +312,12 @@ def record(
     smoke: bool = False,
 ) -> dict:
     status, reason = status_of(
-        res["exit"], lift, res.get("unsupported", False), res.get("stopped"), res.get("never_activated", False)
+        res["exit"],
+        lift,
+        res.get("unsupported", False),
+        res.get("stopped"),
+        res.get("never_activated", False),
+        res.get("harness_crashed"),
     )
     agent = next(iter(lift.values()), {})
     return {
@@ -490,6 +557,7 @@ def _run_plan(plan: list, smoke: bool, max_cases: int | None, evaluator: dict, s
         else:
             lift = read_lift(res["out"])
             res["never_activated"] = never_activated(res["out"])
+            res["harness_crashed"] = harness_crashes(res["out"])
             rec = record(row, i, run_id, res, lift, usage(run_id), started, evaluator, egress=egress, smoke=smoke)
         rec["token_revoked"] = revoked
         with RECORDS.open("a") as f:
