@@ -359,7 +359,8 @@
     eval can't separate the arms.
   - requesting-code-review's starter case pointed at code the workspace didn't contain. The with-skill agent asked
     for it, which is a weakness of that model-written case.
-- **frontend-ui-engineering failed.** The with-skill agent hit the 300 s agent timeout, as the baseline of
-  debugging-and-error-recovery did (E18).
+- **frontend-ui-engineering failed.** Both arms' agents hit the 300 s agent timeout, so neither was scored (0/2), as
+  happened to the baseline of debugging-and-error-recovery (E18).
+  - **Correction (2026-11-29):** this line first said only the with-skill arm timed out (#275).
 - -> `read_lift` now takes each arm's status from its own `summary.json` (succeeded only if both are) and the overall
   from the top of `lift.json`, and the fixtures use SkillEvaluator's real shapes (#272).
