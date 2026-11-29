@@ -93,11 +93,19 @@ def test_commit_subjects(repo, message, ok):
 
 
 def test_security_paths_match_what_they_claim(repo):
-    changed = "pipeline/server.py\ndeploy/gvisor/firewall.sh\n.github/workflows/ci.yml\nweb/app.css\ndocs/x.md\n"
+    changed = (
+        "pipeline/server.py\ndeploy/gvisor/firewall.sh\n.github/workflows/ci.yml\npipeline/live_pilot.py\n"
+        "web/app.css\ndocs/x.md\n"
+    )
     result = subprocess.run(
         [str(SCRIPTS / "security-paths.sh")], cwd=ROOT, input=changed, capture_output=True, text=True, check=True
     )
-    assert result.stdout.split() == ["pipeline/server.py", "deploy/gvisor/firewall.sh", ".github/workflows/ci.yml"]
+    assert result.stdout.split() == [
+        "pipeline/server.py",
+        "deploy/gvisor/firewall.sh",
+        ".github/workflows/ci.yml",
+        "pipeline/live_pilot.py",  # tokens, the pilot lock, --cleanup and the recorded status (#274)
+    ]
 
 
 GUARD = ROOT / ".claude" / "hooks" / "gh_body_guard.py"
