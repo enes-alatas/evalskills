@@ -64,3 +64,8 @@ charges per token. Today every public record is static (`tier1-static`, no LLM).
 **Amendment (2026-11-12, #132):** the open question above is answered. Decided by Enes, 2026-11-12, by direct
 message. The pilot's published results appear in `docs/EXPERIMENT_LOG.md` (E12) only. The board shows none of them,
 and decision 2's guard stays: the public build rejects any `mode: tier3` record. Revisit later.
+
+**Amendment (2026-11-30, #282):** decided by Enes, 2026-11-30, by direct message. "E12" above means the pilot's
+entries in `docs/EXPERIMENT_LOG.md`, which are now E22 onwards. A starter skill's per-skill score may be published even
+when it rests on one case in one completed run, which makes it that case's judge verdict in effect. It is labelled
+**starter**, with its case and run count beside it. Transcripts and raw reports stay private.

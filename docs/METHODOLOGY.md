@@ -52,9 +52,11 @@ others. Our reading (Enes, ADR-0007 as amended 2026-11-12): nobody but us runs a
 publish our own pilot's measured results. So no submission triggers a live run, an LLM-assisted security scan or
 embeddings on it. It backs one internal pilot (#121), which we run on ten skills we chose. Its per-skill results
 (scores, lift, spread between runs, runtime, requests, tokens) may be published, labelled as the pilot's. Agent
-transcripts, raw reports and per-case judge verdicts stay private, and on the host only root can read them (#256). A
-smoke run (one case, one run, marked `smoke`) only checks that the pipeline works before a full run, and is never
-reported as a result. A pilot run whose skill the agent never activated is `inconclusive`, with no score, as
+transcripts, raw reports and per-case judge verdicts stay private, and on the host only root can read them (#256).
+The one exception: a starter skill's score is published even though it rests on one case, labelled **starter** with its
+case and run count (ADR-0007, amended 2026-11-30). A smoke run (one case, one run, marked `smoke`) only checks that
+the pipeline works before a full run, and is never reported as a result. A pilot run whose skill the agent never
+activated is `inconclusive`, with no score, as
 SkillEvaluator itself judges it: both arms ran and were graded, but there is no lift to measure (#265, E17). For
 systematic-debugging with this agent and model, the skill was installed and loaded but never called (E19). So there
 the status describes how the agent used the skill, not a pipeline fault. Another never-activated run is read the same
@@ -86,12 +88,16 @@ the cases, such a result is labelled **self-reported**. A run on SkillEvaluator'
 ships no cases, is labelled **starter**. SkillEvaluator writes that one case itself (its autopilot): with a judge model
 configured (`SKILL_EVAL_LLM_MODEL`; in the pilot, the agent's model), that model writes it from the skill's SKILL.md.
 Its only input is the skill's own text, so the skill's author can steer it, as with self-reported cases. A
-starter result therefore reads as one model-written case, not a benchmark (#268).
+starter result therefore reads as one model-written case, not a benchmark (#268). The case is written afresh for
+every run, so a starter skill's repeats are on different cases: the spread between them mixes the case with the skill
+(E22).
 
 We don't write our own benchmark tasks. Cross-skill comparison would need a shared task set vendored from a
 public benchmark, with its source and licence recorded. The first is a pilot for testing-debugging: six
 programs from QuixBugs (MIT CSAIL, 2017), graded with QuixBugs' own test cases (`shared-tasks/quixbugs-python/`).
-It hasn't run live yet.
+Its first live run (2026-11-30, E22) produced no result: crashes of the agent's harness voided four of its five runs,
+and the fifth also failed (an agent install failure and two unchecked agent exits). So it has no comparable score yet
+(#281).
 
 ## Statuses
 
