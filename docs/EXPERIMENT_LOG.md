@@ -379,3 +379,40 @@
 - -> Such a trial stays `failed`, with no score and no retry, because retrying would change how repeats count. When
   every errored trial in a run is this crash, the record's reason says the harness crashed after the agent's final
   step (#278).
+
+## E22 — the first full pilot run: 4 completed, 7 inconclusive, 5 failed (2026-11-30, #121, #280)
+- Main `503e4a1`, on nvidia/nemotron-3.5-super-vl-120b-a12b through the gateway, with opencode under gVisor and open
+  egress. One smoke run (requesting-code-review) finished `completed`, so the full set ran straight after it, as the
+  runbook asks: 16 runs, 82 trials, in about 3.6 h. Gateway totals for the smoke and the 16 runs: 786 requests,
+  4,565,376 prompt and 655,376 completion tokens, with 0 unmetered and 0 refused.
+- Each record, as written. Scores are SkillEvaluator's overall quality (0-1), with skill and without, and the
+  difference.
+
+  | Skill | Cases | Runs | Status | With / without / lift |
+  | --- | --- | --- | --- | --- |
+  | systematic-debugging | QuixBugs (6) | 3 | `failed` ×3 | — |
+  | debugging-and-error-recovery | QuixBugs (6) | 1 | `failed` | — |
+  | test-driven-development | QuixBugs (6) | 1 | `failed` | — |
+  | pdf | starter (1) | 1 | `inconclusive` (never activated) | — |
+  | xlsx | starter (1) | 1 | `inconclusive` (never activated) | — |
+  | code-review-and-quality | starter (1) | 3 | `inconclusive` ×3 (never activated) | — |
+  | requesting-code-review | starter (1) | 1 | `completed` | 0.62 / 0.58 / +0.04 |
+  | frontend-design | starter (1) | 3 | `completed`, then `inconclusive` ×2 (never activated) | 0.96 / 0.96 / 0.00 (run 1) |
+  | react-best-practices | starter (1) | 1 | `completed` | 1.00 / 0.96 / +0.04 |
+  | frontend-ui-engineering | starter (1) | 1 | `completed` | 0.96 / 0.92 / +0.04 |
+
+- **testing-debugging, the one comparable category, produced no result.** 10 trials across 4 of its 5 runs matched
+  opencode's EPIPE crash after the agent's final step, and their records say so (#278). The fifth run had two more
+  agent exits of the same form, which weren't checked, plus one trial whose opencode install from npm failed. One
+  errored trial voids the run's lift, so a 12-trial QuixBugs run almost never completes at this crash rate.
+- **Harbor installs `opencode-ai@latest` in every trial**, so the agent version wasn't pinned, and our record doesn't
+  state it (#281).
+- **Whether the agent used the skill varied.** frontend-design activated in run 1 but not in runs 2 and 3. It
+  activated on 2026-11-28 (E20), but not in a separate one-skill smoke run on `503e4a1` at 08:09 UTC on 2026-11-30,
+  before the pilot. That run is recorded `inconclusive` (never activated), and used 11 requests, 23,554 prompt and
+  11,815 completion tokens. The starter case is written afresh for every run, so each repeat is on a different case.
+- **The 4 completed results each rest on one model-written starter case, with open egress.** Read them as smoke-sized
+  checks that the skill didn't hurt on that case. They aren't measures of what it adds. Each lift (+0.04 three times, 0
+  once) comes from one case and one completed run, so there's nothing to measure its spread against.
+- -> No pipeline change. The pilot's status is recorded in METHODOLOGY. Next: pin opencode to a version without the
+  crash, and record it (#281), before testing-debugging runs again.
