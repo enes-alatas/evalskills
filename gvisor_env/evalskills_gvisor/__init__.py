@@ -148,14 +148,15 @@ class GvisorEnvironment(SkillEvaluatorSecureKataEnvironment):
         return [RUNTIME] if RUNTIME in cls._docker_runtimes() else []
 
     @classmethod
-    def preflight(cls) -> None:
+    def preflight(cls, kwargs: dict[str, Any] | None = None) -> None:
+        """Harbor 0.27 calls it as preflight(kwargs=...), and its base class validates the options (#290)."""
         use_proxy()  # Harbor's Docker check, in super().preflight(), runs `docker info` with this process's env
         if RUNTIME not in cls._docker_runtimes():
             raise SystemExit(
                 "runsc is not registered with Docker. Install gVisor and run `runsc install -- --platform=systrap`, "
                 "then `systemctl reload docker` (evalskills #137)."
             )
-        super().preflight()
+        super().preflight(kwargs)
 
     def _project_runtimes(self) -> dict[str, str]:
         """Container name → runtime for every container of this trial's compose project."""
