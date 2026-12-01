@@ -3,7 +3,7 @@
 # reports (step 6), never the one CI built. The unit is installed, not enabled and not started.
 set -eu
 . "$(dirname "$0")/common.sh"
-TAG=evalskills/trial-base:d136a597
+TAG=evalskills/trial-base:1b2782b7
 CFG="$P/etc/evals/docker-proxy.json"
 plan "  1. write /etc/evals/docker-proxy.json (root 0640) from docker-proxy.json, with builds.base_image_id set to
      docker image inspect $TAG on this host (replaced on a rerun, so a reloaded image is re-pinned)

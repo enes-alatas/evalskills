@@ -10,7 +10,7 @@
   "idle_timeout_s": 1800,
   "builds": {
     "allowed_dockerfiles": "/opt/evalskills/deploy/gvisor/build/allowed-dockerfiles.txt",
-    "base_image": "evalskills/trial-base:d136a597",
+    "base_image": "evalskills/trial-base:1b2782b7",
     "base_image_id": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
     "max_bytes": 268435456,
     "max_files": 20000,

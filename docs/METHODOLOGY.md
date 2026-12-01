@@ -64,6 +64,13 @@ way only once its own install has been checked. A pilot run that is `failed` bec
 crashed after the agent's final step says so in its reason (#278, E21). It has no score either way, and it's no
 evidence about the skill: the agent finished, but the trial was never graded.
 
+From 2026-12-01 (#281, E23), the pilot runs SkillEvaluator v1.3.1 (`1b2782b7`) instead of 0.8.0 (`d136a59`). That
+version pins opencode at 1.19.5 instead of installing its latest release in every trial. It also turns off opencode's
+snapshots, which caused the crash after the final step. It changes grading too: the `accuracy` and `goal_accuracy`
+judges now see the end of a long tool result as well as its start, such as a test run's summary line. So pilot results
+from 0.8.0 (E22 and earlier) and from v1.3.1 are not compared. Each record names its evaluator and, from v1.3.1, the
+agent versions Harbor found in its trials (`agent_versions`).
+
 From 2026-11-20 (#236), the pilot's trials have open web access. The agent and the skill could reach any public
 site, including published solutions to the pilot's cases: QuixBugs' fixed programs are public. Until a pilot result
 can show the agent didn't look an answer up, read its lift as an upper bound on what the skill contributes, and not

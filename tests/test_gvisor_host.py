@@ -293,7 +293,7 @@ def test_check_step_refuses_a_host_that_is_not_ready(host, setup, why):
     assert p.returncode == 1 and why in p.stderr
 
 
-def artifact(tmp: Path, tags=("evalskills/trial-base:d136a597",), **over) -> Path:
+def artifact(tmp: Path, tags=("evalskills/trial-base:1b2782b7",), **over) -> Path:
     d = tmp / "artifact"
     d.mkdir(exist_ok=True)
     tar = d / "trial-base.tar.gz"
@@ -303,7 +303,7 @@ def artifact(tmp: Path, tags=("evalskills/trial-base:d136a597",), **over) -> Pat
         info.size = len(manifest)
         t.addfile(info, io.BytesIO(manifest))
     meta = {
-        "image": "evalskills/trial-base:d136a597",
+        "image": "evalskills/trial-base:1b2782b7",
         "loadable": True,
         "pinned": "committed",
         "tar_sha256": hashlib.sha256(tar.read_bytes()).hexdigest(),
@@ -330,10 +330,10 @@ def test_base_image_step_refuses_an_artifact_that_fails_a_check(host, over, why)
     assert not [c for c in calls if c.startswith("docker load")]
 
 
-@pytest.mark.parametrize("tags", [("evalskills/trial-base:d136a597", "caddy:latest"), ("caddy:latest",), ()])
+@pytest.mark.parametrize("tags", [("evalskills/trial-base:1b2782b7", "caddy:latest"), ("caddy:latest",), ()])
 def test_base_image_step_refuses_a_tarball_tagging_anything_else(host, tags):
     p, calls = host["run"]("6-base-image.sh", "--yes", str(artifact(host["tmp"], tags=tags)), check=False)
-    assert p.returncode == 1 and "not exactly evalskills/trial-base:d136a597" in p.stderr
+    assert p.returncode == 1 and "not exactly evalskills/trial-base:1b2782b7" in p.stderr
     assert not [c for c in calls if c.startswith("docker load")]
 
 
@@ -465,7 +465,7 @@ def test_run_disk_accepts_a_fully_allocated_image(host):
     assert "not reformatting" in p.stdout
 
 
-SE_PIN = "d136a597c54784ad8a0ce28542c208602b397a5c"
+SE_PIN = "1b2782b7f5acfac434f92b5790c9dd9ec3049b16"
 
 
 def code_host(host, with_uv=True):

@@ -25,7 +25,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  BASE_IMAGE: evalskills/trial-base:d136a597
+  BASE_IMAGE: evalskills/trial-base:1b2782b7
   DOCKER_VERSION: 29.6.1
   ARTIFACT: ${{ (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') && 'trial-base' || format('trial-base-check-only-{0}', github.run_id) }}
 

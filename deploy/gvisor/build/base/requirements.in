@@ -1,4 +1,4 @@
-# The verifier dependencies of SkillEvaluator d136a597 (adapter.py _VERIFIER_DEPS), installed into the trial base
+# The verifier dependencies of SkillEvaluator 1b2782b7 (adapter.py _VERIFIER_DEPS), installed into the trial base
 # image instead of per trial (#137, condition 3). Lock with: see ../README.md
 ragas~=0.4.0
 langchain-community<0.4.2

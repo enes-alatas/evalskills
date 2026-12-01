@@ -9,6 +9,7 @@ import asyncio
 import io
 import json
 import os
+import shlex
 import subprocess
 import sys
 import tarfile
@@ -75,6 +76,20 @@ def test_opencode_goes_through_the_gateway_wrapper_on_chat_completions(monkeypat
     provider_cfg = agent._opencode_config["provider"]["skillevaluator-gateway"]
     assert provider_cfg["npm"] == "@ai-sdk/openai-compatible"
     assert provider_cfg["options"]["baseURL"] == "http://evals-gateway:8443/v1"
+
+
+def test_the_gvisor_opencode_config_turns_snapshots_off(monkeypatch):
+    """#281: opencode's snapshot pipes the workspace into git check-ignore, which exits early and crashes opencode
+    with EPIPE after its final step. The wrapper our SPEC names writes "snapshot": false into opencode.json."""
+    from harbor.utils.import_path import import_symbol
+
+    monkeypatch.setenv("OPENAI_BASE_URL", "http://evals-gateway:8443/v1")
+    wrapper = import_symbol(g.SPEC.agent_import_paths["opencode"])
+    agent = wrapper(logs_dir=Path("/tmp"), model_name="openai/nvidia/nemotron-3.5-super-vl-120b-a12b")
+    command = agent._build_register_config_command()
+    written = json.loads(shlex.split(command.split("echo ", 1)[1])[0])
+    assert written["snapshot"] is False
+    assert "skillevaluator-gateway" in written["provider"]
 
 
 @pytest.fixture(autouse=True)

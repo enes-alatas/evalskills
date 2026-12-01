@@ -8,7 +8,7 @@
 #   5-code.sh --yes EVALSKILLS_COMMIT [EVALSKILLS_REPO] [SKILLEVALUATOR_REPO]
 set -eu
 . "$(dirname "$0")/common.sh"
-PIN=d136a597c54784ad8a0ce28542c208602b397a5c   # SkillEvaluator 0.8.0, as pinned everywhere else (README, images)
+PIN=1b2782b7f5acfac434f92b5790c9dd9ec3049b16   # SkillEvaluator v1.3.1, as pinned everywhere else (README, images)
 args=""
 for a in "$@"; do [ "$a" = --yes ] || args="$args $a"; done
 # shellcheck disable=SC2086

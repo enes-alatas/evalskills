@@ -41,7 +41,7 @@ Requirements: Linux, git, Python ≥ 3.11 for the server, and [uv](https://docs.
 It needs network access to github.com and pypi.org.
 
 ```bash
-git clone https://github.com/NVIDIA/SkillEvaluator.git ~/vendor/SkillEvaluator   # tested at d136a597c547 (0.8.0)
+git clone https://github.com/NVIDIA/SkillEvaluator.git ~/vendor/SkillEvaluator   # tested at 1b2782b7f5ac (v1.3.1)
 export SKILLEVALUATOR_DIR=~/vendor/SkillEvaluator   # the default; anything else must be set
 (cd $SKILLEVALUATOR_DIR && uv run --python 3.13 --extra security skillevaluator --version)  # provisions env + scanners
 

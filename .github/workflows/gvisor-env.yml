@@ -29,7 +29,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  SKILLEVALUATOR_PIN: d136a597c54784ad8a0ce28542c208602b397a5c # 0.8.0, as pinned everywhere else
+  SKILLEVALUATOR_PIN: 1b2782b7f5acfac434f92b5790c9dd9ec3049b16 # v1.3.1, as pinned everywhere else
   UV_VERSION: 0.13.8
   UV_SHA256: 5acfd9177cfecf0bf87578f059728215ccc884388988f55f7a65041b57387d91
 

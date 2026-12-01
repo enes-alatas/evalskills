@@ -158,7 +158,7 @@ def usage(run_id: str) -> dict | None:
 
 
 # Where SkillEvaluator writes an agent's results under its --output (#265): <skill>/<run>/<agent>/. The CLI adds the
-# skill's name (cli.py) and the runner a run folder (runner._reserve_run_dir), at the pinned d136a597.
+# skill's name (cli.py) and the runner a run folder (runner._reserve_run_dir), at the pinned 1b2782b7 (v1.3.1).
 AGENT_DIRS = "*/*/*"
 # Harbor's own trial folders, kept under the run by --harbor-keep-jobs (#254): <skill>/<run>/_harbor-jobs/<job>/<trial>/
 HARBOR_TRIALS = "*/*/_harbor-jobs/*/*"
@@ -226,6 +226,19 @@ def harness_crashes(out: Path) -> int | None:
             return None
         found += 1
     return found or None
+
+
+def agent_versions(out: Path) -> list[str] | None:
+    """The agent versions Harbor detected in each trial it kept (result.json, agent_info.version), distinct and sorted
+    (#281). The record then says which opencode actually ran, not only which one was pinned. None when no trial says."""
+    found = set()
+    for result in sorted(out.glob(HARBOR_TRIALS + "/result.json")):
+        data = _read_json(result, out)
+        info = data.get("agent_info") if isinstance(data, dict) else None
+        version = info.get("version") if isinstance(info, dict) else None
+        if isinstance(version, str) and version.strip():
+            found.add(version.strip()[:64])
+    return sorted(found) or None
 
 
 def read_lift(out: Path) -> dict:
@@ -337,6 +350,7 @@ def record(
         "repeat": repeat,
         "evaluator": evaluator,  # read before the trials (#200)
         "agent": tier3.AGENT,
+        "agent_versions": res.get("agent_versions"),  # as Harbor detected them in the trials (#281)
         "model": tier3.AGENT_MODEL or None,
         "judge_model": os.environ.get("SKILL_EVAL_LLM_MODEL") or None,
         "egress": egress,  # "open": the agent could reach public answers; lift is an upper bound (#236)
@@ -558,6 +572,7 @@ def _run_plan(plan: list, smoke: bool, max_cases: int | None, evaluator: dict, s
             lift = read_lift(res["out"])
             res["never_activated"] = never_activated(res["out"])
             res["harness_crashed"] = harness_crashes(res["out"])
+            res["agent_versions"] = agent_versions(res["out"])
             rec = record(row, i, run_id, res, lift, usage(run_id), started, evaluator, egress=egress, smoke=smoke)
         rec["token_revoked"] = revoked
         with RECORDS.open("a") as f:
