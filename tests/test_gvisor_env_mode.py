@@ -143,6 +143,24 @@ def test_the_hardened_backend_still_does_the_work(tmp_path):
     assert not e._requires_egress_control()
 
 
+def test_the_trial_logs_are_bind_mounts_of_the_trials_own_folders(tmp_path):
+    """#292: Harbor 0.25 made these mounts opt-in. Without them it copies /logs out with docker cp, which can't see
+    what the sandbox wrote under runsc, and no trial got a reward."""
+    from harbor.models.trial.paths import EnvironmentPaths
+
+    e = env(tmp_path)
+    paths, trial = EnvironmentPaths.for_os(e.os), e.trial_paths
+    assert e.auto_mounting is True
+    binds = {m["target"]: m["source"] for m in e._host_mounts if m["type"] == "bind"}
+    assert binds == {
+        str(paths.agent_dir): str(trial.agent_dir),
+        str(paths.verifier_dir): str(trial.verifier_dir),
+        str(paths.artifacts_dir): str(trial.host_artifact_path("main", str(paths.artifacts_dir))),
+    }
+    assert all(Path(src).is_relative_to(tmp_path / "trial") for src in binds.values())
+    assert e.is_path_mounted(paths.verifier_dir, trial.verifier_dir)
+
+
 def test_preflight_refuses_without_runsc(monkeypatch):
     monkeypatch.setattr(g.GvisorEnvironment, "_docker_runtimes", classmethod(lambda cls: ["runc"]))
     with pytest.raises(SystemExit, match="runsc is not registered"):

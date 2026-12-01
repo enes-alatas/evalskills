@@ -2,11 +2,15 @@
 
 Harbor's Kata backend already does what we need, with one runtime instead of another. It is SkillEvaluator's
 hardened Docker backend plus a final compose overlay that sets ``runtime:`` on every task service, so a task file
-can't opt out, and that binds a literal resolv.conf. We reuse SkillEvaluator's hardened Kata class and change four
+can't opt out, and that binds a literal resolv.conf. We reuse SkillEvaluator's hardened Kata class and change five
 things:
 - the runtime is ``runsc``, and the DNS file names 127.0.0.1, so trials get no resolver. Neither can be set by an
   operator (no environment kwargs are accepted);
 - preflight checks that runsc is registered with Docker, and not for /dev/kvm (gVisor's systrap platform needs none);
+- the trial's log folders (/logs/agent, /logs/verifier, /logs/artifacts) are bind mounts of its own folders on the
+  host, as Harbor made them before 0.25 (``auto_mounting``, #292). Harbor otherwise copies them out with
+  ``docker cp``, which can't see what the sandbox wrote under runsc's overlay, so the grader's reward never arrives.
+  The socket proxy still refuses any bind outside the trial's folder;
 - before start, every service in SkillEvaluator's hardened compose model must be in the runsc overlay. Harbor's overlay
   doesn't follow a local ``include:``, so an included service would otherwise run under runc. And Compose never
   builds or pulls: ``compose up`` always gets ``--no-build`` (a ``build:`` key on a sidecar, or ``pull_policy: build``,
@@ -111,6 +115,7 @@ class GvisorEnvironment(SkillEvaluatorSecureKataEnvironment):
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         kwargs["kata_runtime"] = RUNTIME
         kwargs["kata_dns"] = NO_DNS
+        kwargs["auto_mounting"] = True  # the logs as host binds: docker cp can't read runsc's overlay (#292)
         use_proxy()  # before anything talks to Docker
         super().__init__(*args, **kwargs)
 
