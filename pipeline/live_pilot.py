@@ -502,6 +502,16 @@ def main(argv: list[str]) -> int:
             file=sys.stderr,
         )
         return 2
+    # A host whose step 5 stopped short would run, and be recorded as, another version (#288).
+    pinned = (tier3.SKILLEVALUATOR_PIN, tier3.SKILLEVALUATOR_PIN_VERSION)
+    if (evaluator["commit"], evaluator["version"]) != pinned:
+        print(
+            f"pilot stopped: SkillEvaluator at {ev.EVALUATOR_DIR} is {evaluator['version']} at "
+            f"{evaluator['commit'][:12]}, and the pin is {pinned[1]} at {pinned[0][:12]}. "
+            "Rerun deploy/gvisor/host/5-code.sh: deploy/live/README.md.",
+            file=sys.stderr,
+        )
+        return 2
     RECORDS.parent.mkdir(parents=True, exist_ok=True)
     lock = take_lock()
     if lock is None:

@@ -468,6 +468,16 @@ def test_run_disk_accepts_a_fully_allocated_image(host):
 SE_PIN = "1b2782b7f5acfac434f92b5790c9dd9ec3049b16"
 
 
+def test_step_5_installs_the_skillevaluator_the_pilot_and_ci_pin():
+    """#288: the pilot refuses any SkillEvaluator but tier3.SKILLEVALUATOR_PIN, so step 5 and CI must install it."""
+    sys.path.insert(0, str(ROOT / "pipeline"))
+    import tier3
+
+    assert tier3.SKILLEVALUATOR_PIN == SE_PIN
+    assert f"PIN={SE_PIN} " in (ROOT / "deploy/gvisor/host/5-code.sh").read_text()
+    assert f"SKILLEVALUATOR_PIN: {SE_PIN} " in (ROOT / ".github/workflows/gvisor-env.yml").read_text()
+
+
 def code_host(host, with_uv=True):
     host["run"]("1-user.sh", "--yes")
     for d in ("opt/evalskills/.git", "opt/skillevaluator/.git"):

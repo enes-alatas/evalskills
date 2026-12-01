@@ -187,7 +187,11 @@ def test_no_gateway_stops_the_pilot_plainly(tmp_path, monkeypatch, capsys):
     def down(*a, **k):
         raise subprocess.CalledProcessError(1, "docker")
 
-    monkeypatch.setattr(tier3, "evaluator_version", lambda: {"version": "x", "commit": "y"})
+    monkeypatch.setattr(
+        tier3,
+        "evaluator_version",
+        lambda: {"version": tier3.SKILLEVALUATOR_PIN_VERSION, "commit": tier3.SKILLEVALUATOR_PIN},
+    )
     monkeypatch.setattr(pilot, "egress_mode", lambda: "open")
     monkeypatch.setattr(pilot, "issue_token", down)
     assert pilot.main([]) == 2
@@ -206,6 +210,34 @@ def test_no_evaluator_stops_the_pilot_before_any_token_or_trial(tmp_path, monkey
     assert pilot.main([]) == 2
     err = capsys.readouterr().err
     assert "no SkillEvaluator at" in err and "SKILLEVALUATOR_DIR" in err
+    assert issued == [] and not (tmp_path / "results.jsonl").exists()
+
+
+def test_an_evaluator_off_the_pin_stops_the_pilot_before_any_token_or_trial(tmp_path, monkeypatch, capsys):
+    """#288: step 5 had stopped short, so the host ran 0.8.0 while the code expected v1.3.1. The proxy refused the old
+    Dockerfile and the run was recorded unsupported, with a reason about the skill. It must stop up front instead."""
+    row = {"repo": "a/b", "skill_path": "s", "category": "c", "task_set": None, "repeats": 1}
+    monkeypatch.setattr(pilot, "load_skills", lambda: [row])
+    monkeypatch.setattr(pilot, "RECORDS", tmp_path / "results.jsonl")
+    monkeypatch.setattr(tier3, "evaluator_version", lambda: {"version": "0.8.0", "commit": "d136a597" + "0" * 32})
+    issued = []
+    monkeypatch.setattr(pilot, "issue_token", lambda *a, **k: issued.append(a))
+    assert pilot.main(["--smoke"]) == 2
+    err = capsys.readouterr().err
+    assert "d136a5970000" in err and tier3.SKILLEVALUATOR_PIN[:12] in err and "5-code.sh" in err
+    assert issued == [] and not (tmp_path / "results.jsonl").exists()
+
+
+def test_a_venv_left_on_another_version_stops_the_pilot(tmp_path, monkeypatch, capsys):
+    """#289 review: a failed uv sync in step 5 leaves the checkout at the pin and the old version in .venv."""
+    row = {"repo": "a/b", "skill_path": "s", "category": "c", "task_set": None, "repeats": 1}
+    monkeypatch.setattr(pilot, "load_skills", lambda: [row])
+    monkeypatch.setattr(pilot, "RECORDS", tmp_path / "results.jsonl")
+    monkeypatch.setattr(tier3, "evaluator_version", lambda: {"version": "0.8.0", "commit": tier3.SKILLEVALUATOR_PIN})
+    issued = []
+    monkeypatch.setattr(pilot, "issue_token", lambda *a, **k: issued.append(a))
+    assert pilot.main(["--smoke"]) == 2
+    assert "is 0.8.0 at" in capsys.readouterr().err
     assert issued == [] and not (tmp_path / "results.jsonl").exists()
 
 
@@ -538,7 +570,11 @@ def test_an_unreadable_egress_config_stops_the_pilot_before_any_token(tmp_path, 
     row = {"repo": "a/b", "skill_path": "s", "category": "c", "task_set": None, "repeats": 1}
     monkeypatch.setattr(pilot, "load_skills", lambda: [row])
     monkeypatch.setattr(pilot, "RECORDS", tmp_path / "results.jsonl")
-    monkeypatch.setattr(tier3, "evaluator_version", lambda: {"version": "x", "commit": "y"})
+    monkeypatch.setattr(
+        tier3,
+        "evaluator_version",
+        lambda: {"version": tier3.SKILLEVALUATOR_PIN_VERSION, "commit": tier3.SKILLEVALUATOR_PIN},
+    )
 
     def down():
         raise subprocess.CalledProcessError(1, "docker")
@@ -559,7 +595,11 @@ def smoke_pilot(tmp_path, monkeypatch, argv, refuse=False, during=None, code=0):
     ]
     monkeypatch.setattr(pilot, "load_skills", lambda: rows)
     monkeypatch.setattr(pilot, "RECORDS", tmp_path / "results.jsonl")
-    monkeypatch.setattr(tier3, "evaluator_version", lambda: {"version": "x", "commit": "y"})
+    monkeypatch.setattr(
+        tier3,
+        "evaluator_version",
+        lambda: {"version": tier3.SKILLEVALUATOR_PIN_VERSION, "commit": tier3.SKILLEVALUATOR_PIN},
+    )
     monkeypatch.setattr(pilot, "egress_mode", lambda: "open")
     monkeypatch.setattr(pilot, "issue_token", lambda run_id, f: f.write_text("synthetic-not-a-token"))
     monkeypatch.setattr(pilot, "revoke", lambda run_id: True)
@@ -655,7 +695,11 @@ def test_a_second_ctrl_c_or_sigterm_stops_the_current_trial_now(tmp_path, monkey
 def test_a_pilot_is_refused_while_another_holds_the_lock(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(pilot, "RECORDS", tmp_path / "pilot" / "results.jsonl")
     monkeypatch.setattr(pilot, "load_skills", lambda: [{"repo": "a/b", "skill_path": "s", "repeats": 1}])
-    monkeypatch.setattr(tier3, "evaluator_version", lambda: {"version": "x", "commit": "y"})
+    monkeypatch.setattr(
+        tier3,
+        "evaluator_version",
+        lambda: {"version": tier3.SKILLEVALUATOR_PIN_VERSION, "commit": tier3.SKILLEVALUATOR_PIN},
+    )
     held = pilot.take_lock()
     try:
         assert pilot.main([]) == 2 and "holds the lock" in capsys.readouterr().err
@@ -843,7 +887,11 @@ def test_a_pilot_waits_for_the_proxy_and_stops_before_any_token(tmp_path, monkey
     monkeypatch.setattr(tier3, "wait_for_proxy", lambda *a, **k: False)
     monkeypatch.setattr(pilot, "RECORDS", tmp_path / "pilot" / "results.jsonl")
     monkeypatch.setattr(pilot, "load_skills", lambda: [{"repo": "a/b", "skill_path": "s", "repeats": 1}])
-    monkeypatch.setattr(tier3, "evaluator_version", lambda: {"version": "x", "commit": "y"})
+    monkeypatch.setattr(
+        tier3,
+        "evaluator_version",
+        lambda: {"version": tier3.SKILLEVALUATOR_PIN_VERSION, "commit": tier3.SKILLEVALUATOR_PIN},
+    )
     monkeypatch.setattr(pilot, "issue_token", lambda *a: pytest.fail("no token without a proxy"))
     assert pilot.main([]) == 2 and "didn't answer" in capsys.readouterr().err
     lock = pilot.take_lock()
