@@ -477,4 +477,12 @@
   preflight: Harbor 0.27 calls `preflight(kwargs=...)`, and our gVisor environment's override took no arguments. E23's
   check ran the plug-in's tests, which call `preflight()` directly, so they passed. -> The override takes and passes
   on `kwargs`, and a test runs SkillEvaluator's own preflight path for the gVisor backend (#290).
-- Whether opencode's crash after the agent's final step (#271) is gone is still unknown. Neither record has a score.
+- **13:46 UTC, recorded `failed`** ("no lift.json"), with #290 in. Both trials ran, and the record lists opencode
+  `1.19.5`: 15 gateway requests, 95,003 prompt and 7,313 completion tokens. The baseline hit the 300 s agent timeout.
+  The with-skill agent finished, and its trial ended in `RewardFileNotFoundError`, with empty `agent/` and `verifier/`
+  folders on the host. Harbor 0.25 made the bind mounts of a trial's log folders opt-in (`auto_mounting`), and
+  SkillEvaluator doesn't let an operator set it. Without them, Harbor copies `/logs` out with `docker cp`, which can't
+  see what the sandbox wrote under runsc's overlay (E16, the other way round). -> The gVisor environment turns the
+  mounts back on, as ADR-0003 and the 0.8.0 runs had them (#292).
+- One with-skill trial on opencode 1.19.5 ended without the crash after the agent's final step (#271). One trial
+  doesn't show the crash is gone. No record has a score.
