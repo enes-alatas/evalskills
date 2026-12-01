@@ -78,7 +78,9 @@ trial user's Docker client `proxies` config. Run it as root from `/opt/evalskill
 pilot (`systemctl start evalskills-docker-proxy`), and stop it afterwards: `systemctl stop evalskills-docker-proxy`,
 then check that `systemctl is-active evalskills-docker-proxy` says `inactive`. `5-code.sh` and `9-live.sh` refuse
 while it runs, because it keeps serving the code it started with (#230). `SKILLEVALUATOR_DIR` must be set: the runner
-reads the evaluator's version from `/opt/skillevaluator/.venv` before the first run, and stops if it isn't there.
+reads the evaluator's version from `/opt/skillevaluator/.venv` before the first run, and stops if it isn't there,
+or if its checkout or its venv's version isn't the pin (`tier3.SKILLEVALUATOR_PIN`, what `5-code.sh` installs). A
+host left on an old version once ran a smoke run that the proxy refused as `unsupported` (#288).
 
 Always start with a smoke run (`--smoke`, docs/CONVENTIONS.md, Live runs). It runs each selected skill once, on
 its first case only, with both arms, so a broken agent, grader or record shows up in minutes, not after an hour of

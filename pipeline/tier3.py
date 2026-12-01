@@ -42,6 +42,10 @@ ENV_MODE = os.environ.get("TIER3_ENV_MODE", "gvisor")  # evalskills_gvisor (#137
 N_ATTEMPTS = os.environ.get("TIER3_N_ATTEMPTS", "1")
 # The agent's model, as the gateway lists it. OpenCode's "openai/" prefix picks its OpenAI-compatible adapter.
 AGENT_MODEL = os.environ.get("TIER3_AGENT_MODEL", "")
+# The SkillEvaluator commit the live pilot runs (v1.3.1). deploy/gvisor/host/5-code.sh installs it at
+# /opt/skillevaluator, and the pilot refuses any other checkout (#288). tests/test_gvisor_host.py checks they agree.
+SKILLEVALUATOR_PIN = "1b2782b7f5acfac434f92b5790c9dd9ec3049b16"
+SKILLEVALUATOR_PIN_VERSION = "1.3.1"  # what its synced .venv reports; a failed uv sync keeps the old one (#289)
 EVALS_SOCKET = "unix:///run/evalskills/docker.sock"  # the Docker socket proxy (gateway/docker_proxy.py, #137)
 RUN_ROOT = Path(os.environ.get("TIER3_RUN_ROOT", "/srv/evals/run"))  # the proxy's bind_root
 # SkillEvaluator and Harbor run as this user (#137 condition 5). The pilot itself stays the operator: it holds the
