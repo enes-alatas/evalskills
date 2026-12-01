@@ -140,6 +140,9 @@ The initial catalog comes from SkillEvaluator `d136a59`. Whether the pinned imag
 way is checked in the experiment log (E10). Since 2026-11-20 the pin is the v1.0.1 image
 (`skillevaluator-tier1@sha256:fbff256d…`), and the whole catalog was re-scanned with it (E13). 1.0 changed the
 rubric, so most scores rose by 1.7 points. Don't compare a score across that change. Each result names its engine.
+Since 2026-12-01 the pin is the v1.3.1 image (`@sha256:8dc128ce…`), and the catalog was re-scanned again (E24). No
+structural score or rank moved. What changed is the security side: SkillSpector 2.13.7 finishes more scans, so some
+Security Scan statuses and finding counts changed.
 
 ## Safety
 

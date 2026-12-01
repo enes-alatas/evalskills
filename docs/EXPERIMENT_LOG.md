@@ -437,3 +437,31 @@
 - -> The pilot is repinned, and each record lists the agent versions Harbor detected (`agent_versions`). E22's scores
   came from 0.8.0 and aren't compared with v1.3.1's. Whether the crash is gone is still unknown: that takes one smoke
   run on QuixBugs after the host is moved.
+
+## E24 — the catalog re-scanned with SkillEvaluator v1.3.1 (2026-12-01, #284)
+- **Why:** Enes asked on 2026-12-01 to upgrade SkillEvaluator everywhere. The live pilot moved in E23. The Tier 1 pin
+  moves from `skillevaluator-tier1@sha256:fbff256d…` (v1.0.1) to `@sha256:8dc128ce…`, the digest upstream's v1.3.1
+  bundle pins (`ci/bundles/1.3.1/release.json` and `skill-checks.yml` at tag `v1.3.1`). The image reports `1.3.1`.
+- **How:** CI's `catalog-rescan` job, run 46631137752, with the E11 method. It took each skill's newest record (166),
+  checked it out at its recorded commit, confirmed the folder digest, and scanned it with no network, read-only.
+  $0, no model calls. All 166 completed. The new records are appended, and the E13 ones stay as history.
+- **Structural scores: unchanged for all 166.** Same score, grade and dimension scores, so no rank moves. Upstream's
+  Tier 1 changes between the two versions (bounded YAML parsing, no quality penalty for skills written in Russian or
+  Chinese, scans kept inside the skill folder) don't touch any catalog skill's quality score.
+- **Security Scan:** SkillSpector is 2.13.7 (was 2.13.4). Skills with a partial scan fall from 80 to 59, nearly all of
+  them SkillSpector (80 → 58). The Security Scan status changes for 23 skills:
+  - 16 go `incomplete` → `passed`, 11 of them in NVIDIA/skills.
+  - 2 go `failed` → `passed`: decision-logger and workers-best-practices lose their high findings, and the latter's
+    SkillSpector scan now completes.
+  - 2 go `failed` → `incomplete`: deepstream-generate-pipeline and api-and-interface-design lose their high findings,
+    but the SkillSpector scan stays partial.
+  - 2 go `incomplete` → `failed`: taste-skill (still partial, now with 45 high and 3 medium findings) and openai's
+    sentry (1 high).
+  - 1 goes `passed` → `incomplete`: anthropics' web-artifacts-builder (SkillSpector partial).
+- **Code Risk Analysis:** 1 skill goes `passed` → `failed`: alchaincyf/nuwa-skill, with 2 medium findings.
+- **Counts:** the distinct security counts behind the board's security pill change for 37 skills, and the severity
+  counts over every check's findings (`severity_counts`) for 57.
+- **Overall status:** it changes for 18 skills, 14 of them to `passed` (13 from `incomplete`, 1 from `failed`). The
+  board shows each check's status, not the overall one.
+- -> The board's ranking is unchanged. Read the security pills against the new image: a check that went `incomplete`
+  → `passed` now has a full scan behind it. Each result names its engine.

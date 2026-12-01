@@ -5,7 +5,7 @@
 #     reverse_proxy 127.0.0.1:8088
 #   }
 # The Tier 1 image, pinned by digest. It must match deploy/scanner/Dockerfile and .github/workflows/skills.yml.
-x-tier1-image: &tier1_image ghcr.io/nvidia/skillevaluator-tier1@sha256:fbff256df8f760019539d442b7cb533d7ec50efab37f4482b7b670e2e4b4189a
+x-tier1-image: &tier1_image ghcr.io/nvidia/skillevaluator-tier1@sha256:8dc128ce8c6b1159115ad11ff6144253ab538227ce4f904c54a00c4bce15dc13
 
 services:
   evalskills:
