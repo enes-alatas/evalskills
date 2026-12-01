@@ -8,9 +8,9 @@ The pipeline: repository URL → skill discovery → evaluation queue → SkillE
 
 ## What is in the catalog today
 
-- **166 skills from 35 public repositories, 512 runs** (`catalog/results.jsonl`), all static Tier 1. Each skill's
-  newest result comes from SkillEvaluator v1.0.1 (E13). The older runs stay as history: the initial `d136a59` runs,
-  the stability experiment's repeats, and the E11 re-scan.
+- **166 skills from 35 public repositories, 678 runs** (`catalog/results.jsonl`), all static Tier 1. Each skill's
+  newest result comes from SkillEvaluator v1.3.1 (E24). The older runs stay as history: the initial `d136a59` runs,
+  the stability experiment's repeats, the E11 re-scan and the v1.0.1 re-scan (E13).
 - Each run records the repository, skill path, exact commit, content digest, evaluator version and commit,
   duration and status. Agent, model, test cases and baseline are recorded too, and are empty for static runs, which
   use none. Cost is $0 because static runs make no model calls.
