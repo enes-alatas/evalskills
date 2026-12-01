@@ -175,6 +175,17 @@ def test_preflight_asks_the_proxy_even_before_any_environment_exists(tmp_path, m
     assert all(c.startswith(f"host=unix://{g.DEFAULT_SOCKET} context= ") for c in calls), calls
 
 
+def test_skillevaluators_own_preflight_passes_for_the_gvisor_backend(tmp_path, monkeypatch):
+    """#290: Harbor 0.27 calls preflight(kwargs=...), and our override took none, so every live run failed there.
+    This goes through SkillEvaluator's own path for a custom backend, as `tier3 evaluate --env-mode gvisor` does."""
+    from skillevaluator.tier3.harbor import runner
+
+    monkeypatch.delenv("DOCKER_HOST")
+    log = stub_docker(tmp_path, monkeypatch)
+    assert runner._custom_backend_prerequisite_errors("gvisor", g.SPEC, None) == []
+    assert any(c.endswith("args=info") for c in log.read_text().splitlines())
+
+
 def test_a_failed_docker_info_names_its_error_not_a_missing_runsc(tmp_path, monkeypatch):
     stub_docker(tmp_path, monkeypatch, exit_code=1, stderr="permission denied while trying to connect")
     with pytest.raises(SystemExit, match="exited 1: permission denied") as e:

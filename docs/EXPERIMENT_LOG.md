@@ -465,3 +465,16 @@
   board shows each check's status, not the overall one.
 - -> The board's ranking is unchanged. Read the security pills against the new image: a check that went `incomplete`
   → `passed` now has a full scan behind it. Each result names its engine.
+
+## E25 — the first v1.3.1 smoke runs never reached a trial (2026-12-01, #121, #288, #290)
+- On the host after the move to v1.3.1 (E23), with one smoke run of systematic-debugging on its first QuixBugs case,
+  both arms, and open egress. Neither attempt reached a trial, and neither made a model call (0 gateway requests).
+- **12:28 UTC, recorded `unsupported`.** Step 5 had stopped before checking out the new pin (#285), so
+  `/opt/skillevaluator` was still 0.8.0 while `/opt/evalskills` expected v1.3.1. The proxy refused 0.8.0's
+  Dockerfile, which isn't on the v1.3.1 allowlist. The reason blamed the skill, while the cause was the host. -> The
+  pilot now stops before any token when the evaluator's commit or version isn't the pin (#288).
+- **13:26 UTC, recorded `failed`** ("no lift.json"), on the right pin. SkillEvaluator stopped at environment
+  preflight: Harbor 0.27 calls `preflight(kwargs=...)`, and our gVisor environment's override took no arguments. E23's
+  check ran the plug-in's tests, which call `preflight()` directly, so they passed. -> The override takes and passes
+  on `kwargs`, and a test runs SkillEvaluator's own preflight path for the gVisor backend (#290).
+- Whether opencode's crash after the agent's final step (#271) is gone is still unknown. Neither record has a score.
