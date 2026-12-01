@@ -65,7 +65,7 @@ def test_bad_rows_are_refused(tmp_path, line):
 
 
 def lift_dir(tmp_path, data, agent="opencode", with_status="succeeded", without_status="succeeded"):
-    """SkillEvaluator's real layout and shapes (collector.py at d136a597): <skill>/<run>/<agent>/lift.json with its
+    """SkillEvaluator's real layout and shapes (collector.py at 1b2782b7): <skill>/<run>/<agent>/lift.json with its
     overall at the top level and no execution status, which each arm's summary.json carries (#272)."""
     d = tmp_path / "out" / "demo" / "20261112_000000_1_abc" / agent
     d.mkdir(parents=True)
@@ -125,6 +125,9 @@ def test_a_failed_run_records_no_scores(tmp_path):
     assert rec["cost_usd"] is None  # unbilled trial key: not a zero
     assert rec["evaluator"] == {"version": "x", "commit": "y"}  # as read before the trials (#200)
     assert rec["egress"] == "open"  # what the trial could reach (#236)
+    assert rec["agent_versions"] is None  # none found: not a guess from the pin (#281)
+    res["agent_versions"] = ["1.19.5"]
+    assert pilot.record(row, 1, "pilot-r", res, {}, None, "t", ev_, egress="open")["agent_versions"] == ["1.19.5"]
 
 
 # --- cases labels ---
@@ -965,3 +968,24 @@ def test_what_the_agent_printed_after_stdout_is_not_what_was_raised(tmp_path, pr
     exception = NONZERO.replace("\n\nstderr: None", f"\n{printed}\n\nstderr: None")
     out = harbor_trial(tmp_path, "case__a", exception, TOOL_STEP + EPIPE_TEXT + FINAL_STEP)
     assert pilot.harness_crashes(out) == 1
+
+
+def test_the_record_names_the_agent_versions_harbor_detected(tmp_path):
+    """#281: which opencode ran comes from Harbor's own trial results, distinct and sorted; a link is never read."""
+    out = harbor_trial(tmp_path, "case__a", NONZERO, FINAL_STEP)
+    trials = out / "demo" / "20261127_170519_1_abc" / "_harbor-jobs" / "demo-opencode-with"
+    (trials / "case__a" / "result.json").write_text(
+        json.dumps({"agent_info": {"name": "opencode", "version": "1.19.5"}})
+    )
+    for name, body in (("case__b", {"agent_info": {"version": "1.19.5"}}), ("case__c", {"agent_info": None})):
+        (trials / name).mkdir()
+        (trials / name / "result.json").write_text(json.dumps(body))
+    (trials / "case__d").mkdir()
+    (trials / "case__d" / "result.json").symlink_to(trials / "case__a" / "result.json")
+    assert pilot.agent_versions(out) == ["1.19.5"]
+    (trials / "case__c" / "result.json").write_text(json.dumps({"agent_info": {"version": "1.20.0"}}))
+    assert pilot.agent_versions(out) == ["1.19.5", "1.20.0"]
+
+
+def test_no_trial_result_means_no_agent_versions(tmp_path):
+    assert pilot.agent_versions(harbor_trial(tmp_path, "case__a", NONZERO, None)) is None

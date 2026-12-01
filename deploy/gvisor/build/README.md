@@ -6,8 +6,8 @@ with the legacy builder and no network. See `gateway/docker_build.py` and the 20
 
 | Path | What |
 | --- | --- |
-| `original/<sha256>.Dockerfile` | what SkillEvaluator d136a597 generates, one per task shape (input yes/no, repo copy yes/no) |
-| `final/<sha256>.Dockerfile` | what the proxy builds instead: `FROM evalskills/trial-base:d136a597`, then the original after its dependency prefix |
+| `original/<sha256>.Dockerfile` | what SkillEvaluator 1b2782b7 (v1.3.1) generates, one per task shape (input yes/no, repo copy yes/no) |
+| `final/<sha256>.Dockerfile` | what the proxy builds instead: `FROM evalskills/trial-base:1b2782b7`, then the original after its dependency prefix |
 | `allowed-dockerfiles.txt` | `<original sha256> final/<sha256>.Dockerfile` |
 | `base/` | the trial base image: the template's apt line and the verifier's pip packages, pinned by hash |
 
@@ -51,11 +51,11 @@ either: it built from a digest it resolved itself, not from the reviewed one.
    (`docker buildx imagetools inspect python:3.12-slim`), and commit it by PR. It is pinned to `5e2bdb1b…`, the
    digest the first `trial-base` run on `main` resolved (run 43447515323). To move it, resolve it again the same way
    and change it by PR.
-2. `docker build -t evalskills/trial-base:d136a597 deploy/gvisor/build/base`
-3. `docker save evalskills/trial-base:d136a597 | gzip > trial-base.tar.gz`. Copy the file to the host, and announce
+2. `docker build -t evalskills/trial-base:1b2782b7 deploy/gvisor/build/base`
+3. `docker save evalskills/trial-base:1b2782b7 | gzip > trial-base.tar.gz`. Copy the file to the host, and announce
    the step first (CONVENTIONS, shared hosts). Check its sha256 against `trial-base.json`.
 4. On the host: `docker load < trial-base.tar.gz`, then
-   `docker image inspect --format '{{.Id}}' evalskills/trial-base:d136a597`. Put that ID in the proxy config's
+   `docker image inspect --format '{{.Id}}' evalskills/trial-base:1b2782b7`. Put that ID in the proxy config's
    `builds.base_image_id`. The proxy refuses to build on any other image under that tag. Take the ID from the
    host's own inspect, not from the build: the containerd image store reports a different ID for the same image.
 

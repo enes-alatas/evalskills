@@ -416,3 +416,24 @@
   once) comes from one case and one completed run, so there's nothing to measure its spread against.
 - -> No pipeline change. The pilot's status is recorded in METHODOLOGY. Next: pin opencode to a version without the
   crash, and record it (#281), before testing-debugging runs again.
+
+## E23 — the pilot moves to SkillEvaluator v1.3.1 (2026-12-01, #281)
+- Enes chose to upgrade SkillEvaluator rather than patch Harbor's opencode agent. Upstream fixed both halves of #281
+  after our pin `d136a59` (0.8.0). NVIDIA/SkillEvaluator#763 (in v1.0.1 and later) writes `"snapshot": false` into
+  its opencode config. Its cause matches E21: Harbor sets `OPENCODE_FAKE_VCS=git`, `/workspace` has no `.git`, and
+  `git check-ignore --stdin` exits before opencode finishes writing to it. NVIDIA/SkillEvaluator#558 pins opencode at
+  1.19.5 and passes that version to Harbor's agent, so no trial installs `@latest`.
+- Checked locally at v1.3.1 (`1b2782b7`, Harbor 0.27.0), with no live run. Our gVisor mode gets both fixes. Its
+  backend spec names SkillEvaluator's gateway opencode wrapper (`gvisor_env`, since #240), which inherits the snapshot
+  setting, and the version pin applies to every mode but local. A new test renders the trial's `opencode.json` through
+  that wrapper: `"snapshot": false` at v1.3.1, absent at `d136a59`. The gVisor plug-in's tests pass on Harbor 0.27
+  (22). The CLI flags the pilot passes, the results layout `read_lift` reads, the QuixBugs set and its grader
+  contract are unchanged.
+- The generated trial Dockerfiles changed: 4 new shapes, with `procps` added to the apt line and a stricter verifier
+  import check. The trial base image follows them. `scripts/gvisor_dockerfiles.py` had accepted the new template
+  against a base image without `procps`. It now refuses any apt or pip difference between the two.
+- Grading changed as well. The `accuracy` and `goal_accuracy` judges now see the end of a tool result over 1,500
+  characters, not only its start (SkillEvaluator's changelog). The final lines of a long test run now reach the judge.
+- -> The pilot is repinned, and each record lists the agent versions Harbor detected (`agent_versions`). E22's scores
+  came from 0.8.0 and aren't compared with v1.3.1's. Whether the crash is gone is still unknown: that takes one smoke
+  run on QuixBugs after the host is moved.

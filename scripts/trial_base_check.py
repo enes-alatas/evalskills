@@ -11,7 +11,7 @@ network none) on the committed final Dockerfile. So one run answers, on that Doc
 Needs root (the proxy chowns its socket) and a Docker daemon at /var/run/docker.sock. Prints one JSON line per shape
 and exits 1 if any shape fails. Never run it on the shared host: there, the host operator loads the image.
 
-  sudo python3 -I scripts/trial_base_check.py --base-image evalskills/trial-base:d136a597 --base-id sha256:...
+  sudo python3 -I scripts/trial_base_check.py --base-image evalskills/trial-base:1b2782b7 --base-id sha256:...
 """
 
 import argparse

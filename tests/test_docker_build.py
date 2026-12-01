@@ -24,7 +24,7 @@ import docker_build as db  # noqa: E402
 import docker_proxy as dp  # noqa: E402
 
 BUILD_DIR = ROOT / "deploy" / "gvisor" / "build"
-BASE = "evalskills/trial-base:d136a597"
+BASE = "evalskills/trial-base:1b2782b7"
 BASE_ID = "sha256:" + "ab" * 32
 ORIGINAL = b"FROM python:3.12-slim\n\nRUN true\n"
 FINAL = f"FROM {BASE}\n\nRUN true\n".encode()
@@ -153,7 +153,7 @@ def test_file_count_and_compression_are_capped():
 
 def test_the_committed_allowlist_loads_and_each_final_is_the_original_after_its_dependency_prefix():
     allowed = db.load_allowlist(BUILD_DIR / "allowed-dockerfiles.txt", BASE)
-    assert len(allowed) == 4  # the four task shapes of SkillEvaluator d136a597 (input, repo: yes or no)
+    assert len(allowed) == 4  # the four task shapes of SkillEvaluator 1b2782b7 (input, repo: yes or no)
     for sha, final in allowed.items():
         original = (BUILD_DIR / "original" / f"{sha}.Dockerfile").read_bytes()
         assert hashlib.sha256(original).hexdigest() == sha
@@ -170,6 +170,21 @@ def test_the_base_dockerfile_pins_its_image_and_installs_by_hash():
     lock = (BUILD_DIR / "base" / "requirements.lock").read_text()
     pins = [ln for ln in lock.splitlines() if ln and not ln.startswith((" ", "#"))]
     assert pins and all("==" in p for p in pins)
+
+
+def test_every_committed_original_asks_for_exactly_what_the_base_image_installs():
+    """The final files drop the template's apt and pip prefix, so the base image must install that prefix exactly. A
+    repin that changes it (1b2782b7 added procps) is refused until the base image matches."""
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import gvisor_dockerfiles as gd
+
+    for sha in db.load_allowlist(BUILD_DIR / "allowed-dockerfiles.txt", BASE):
+        original = (BUILD_DIR / "original" / f"{sha}.Dockerfile").read_bytes()
+        assert gd.final_dockerfile(original) == (BUILD_DIR / "final" / f"{sha}.Dockerfile").read_bytes()
+        with pytest.raises(ValueError, match="apt packages"):
+            gd.final_dockerfile(original.replace(b" procps ", b" procps strace "))
+        with pytest.raises(ValueError, match="requirements"):
+            gd.final_dockerfile(original.replace(b'"idna>=3.10,<4"', b'"idna>=3.10,<4", "lxml"'))
 
 
 @pytest.mark.parametrize(

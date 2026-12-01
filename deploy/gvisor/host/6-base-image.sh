@@ -6,7 +6,7 @@
 #   6-base-image.sh --yes DIR      (DIR holds trial-base.tar.gz and trial-base.json)
 set -eu
 . "$(dirname "$0")/common.sh"
-TAG=evalskills/trial-base:d136a597
+TAG=evalskills/trial-base:1b2782b7
 DIR=""
 for a in "$@"; do [ "$a" = --yes ] || DIR="$a"; done
 plan "  1. check DIR/trial-base.json: image $TAG, \"loadable\": true, \"pinned\": \"committed\"
