@@ -500,6 +500,15 @@ def test_code_step_keeps_python_and_the_cache_under_opt_and_checks_the_trial_use
     assert "done: evalskills" in p.stdout
 
 
+def test_code_step_fetches_an_existing_skillevaluator_clone_before_the_pin(host):
+    """#285: a clone made before a repin doesn't have the new pin; checking it out without a fetch fails."""
+    code_host(host)
+    _, calls = host["run"]("5-code.sh", "--yes", "c" * 40, STUB_GIT_HEAD=SE_PIN)
+    se = f"{host['prefix']}/opt/skillevaluator"
+    git = [c for c in calls if c.startswith(f"git -C {se} ")]
+    assert git.index(f"git -C {se} fetch -q origin") < git.index(f"git -C {se} checkout -q --detach {SE_PIN}")
+
+
 def test_code_step_refuses_while_the_socket_proxy_runs(host):
     code_host(host)
     (host["state"] / "active_evalskills-docker-proxy").touch()

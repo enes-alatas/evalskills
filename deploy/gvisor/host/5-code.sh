@@ -21,7 +21,7 @@ SE="$P/opt/skillevaluator"
 UV="$P/opt/uv/bin/uv"
 export UV_PYTHON_INSTALL_DIR="$P/opt/uv/python" UV_CACHE_DIR="$P/opt/uv/cache"
 plan "  1. git clone $REPO to /opt/evalskills and check out ${COMMIT:-<commit>} (detached; refused unless on origin/main)
-  2. git clone $SE_REPO to /opt/skillevaluator and check out $PIN
+  2. git clone $SE_REPO to /opt/skillevaluator (or fetch its origin) and check out $PIN
   3. in /opt/skillevaluator, with /opt/uv/bin/uv: uv sync --frozen --python 3.13 --extra tier3 (Python into
      /opt/uv/python, the cache in /opt/uv/cache), then
      uv pip install --python .venv/bin/python --no-deps /opt/evalskills/gvisor_env (non-editable)
@@ -44,6 +44,7 @@ git -C "$EV" checkout -q --detach "$COMMIT"
 if [ ! -d "$SE/.git" ]; then
   git clone -q "$SE_REPO" "$SE"
 fi
+git -C "$SE" fetch -q origin  # an existing clone predates a repin (#285)
 git -C "$SE" checkout -q --detach "$PIN"
 [ "$(git -C "$SE" rev-parse HEAD)" = "$PIN" ] || die "SkillEvaluator is not at $PIN"
 (cd "$SE" && "$UV" sync -q --frozen --python 3.13 --extra tier3)
