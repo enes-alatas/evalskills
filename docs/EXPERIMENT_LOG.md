@@ -484,5 +484,10 @@
   SkillEvaluator doesn't let an operator set it. Without them, Harbor copies `/logs` out with `docker cp`, which can't
   see what the sandbox wrote under runsc's overlay (E16, the other way round). -> The gVisor environment turns the
   mounts back on, as ADR-0003 and the 0.8.0 runs had them (#292).
-- One with-skill trial on opencode 1.19.5 ended without the crash after the agent's final step (#271). One trial
-  doesn't show the crash is gone. No record has a score.
+- **2026-12-02 10:37 UTC, recorded `failed`** ("no lift.json"), with #293 in. The logs reached the host. Both arms
+  hit the 300 s agent timeout, and Harbor stopped their containers before grading. In the with-skill trial, one model
+  call spent 170 s reasoning about the one-line fix: it found the right line and hadn't written the file when time
+  ran out. 6 gateway requests, 32,771 prompt and 8,719 completion tokens. -> The step timeouts are a run setting,
+  `TIER3_TIMEOUT_MULTIPLIER`, and each record states it (#294).
+- Three trials on opencode 1.19.5 ended without the crash after the agent's final step (#271): one finished and two
+  timed out. Three trials don't show the crash is gone. No record has a score.

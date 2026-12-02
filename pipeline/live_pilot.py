@@ -352,6 +352,7 @@ def record(
         "agent": tier3.AGENT,
         "agent_versions": res.get("agent_versions"),  # as Harbor detected them in the trials (#281)
         "model": tier3.AGENT_MODEL or None,
+        "timeout_multiplier": tier3.timeout_multiplier(),  # scales the agent's 300 s and every other step (#294)
         "judge_model": os.environ.get("SKILL_EVAL_LLM_MODEL") or None,
         "egress": egress,  # "open": the agent could reach public answers; lift is an upper bound (#236)
         "started_at": started,
@@ -391,6 +392,7 @@ def crashed(
         "evaluator": evaluator,
         "agent": tier3.AGENT,
         "model": tier3.AGENT_MODEL or None,
+        "timeout_multiplier": tier3.timeout_multiplier(),
         "egress": egress,
         "started_at": started,
         "status": "failed",
@@ -511,6 +513,11 @@ def main(argv: list[str]) -> int:
             "Rerun deploy/gvisor/host/5-code.sh: deploy/live/README.md.",
             file=sys.stderr,
         )
+        return 2
+    try:  # a typo in a run setting must not cost a run (#294)
+        tier3.timeout_multiplier()
+    except ValueError as e:
+        print(f"pilot stopped: {e}.", file=sys.stderr)
         return 2
     RECORDS.parent.mkdir(parents=True, exist_ok=True)
     lock = take_lock()

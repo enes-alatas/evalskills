@@ -97,6 +97,11 @@ python3 -I pipeline/live_pilot.py --smoke --only obra__superpowers__skills__syst
 python3 -I pipeline/live_pilot.py --dry-run          # the full plan: every case and repeat
 ```
 
+`TIER3_TIMEOUT_MULTIPLIER` (default 1, at most 4) scales every Harbor step timeout, the agent's 300 s included
+(#294). Set it on the command line with the others, e.g. `TIER3_TIMEOUT_MULTIPLIER=2` for 600 s. The pilot refuses any
+other value before it issues a token, and every record states the one it ran with. `TIER3_TIMEOUT` (3600 s) still
+bounds the whole run.
+
 `tier3.py` refuses to start anywhere but the socket proxy with `--env-mode gvisor`, while the proxy reports the
 trial isolation broken, with a real provider key in its environment, or without a token. SkillEvaluator runs as the
 trial user (`TIER3_TRIAL_USER`, default `evals`) in a fresh folder under `TIER3_RUN_ROOT` (`/srv/evals/run`), and

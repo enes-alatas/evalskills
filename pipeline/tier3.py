@@ -40,6 +40,10 @@ TIER3_TIMEOUT = int(os.environ.get("TIER3_TIMEOUT", "3600"))
 AGENT = os.environ.get("TIER3_AGENT", "opencode")  # nv_build default agent
 ENV_MODE = os.environ.get("TIER3_ENV_MODE", "gvisor")  # evalskills_gvisor (#137); never "local" for untrusted skills
 N_ATTEMPTS = os.environ.get("TIER3_N_ATTEMPTS", "1")
+# Scales every Harbor step timeout, the agent's 300 s included (#294). A run setting, not code: the record says which
+# value a run used, and timeout_multiplier() refuses anything but a number in (0, MAX_TIMEOUT_MULTIPLIER].
+TIMEOUT_MULTIPLIER = os.environ.get("TIER3_TIMEOUT_MULTIPLIER", "1")
+MAX_TIMEOUT_MULTIPLIER = 4.0
 # The agent's model, as the gateway lists it. OpenCode's "openai/" prefix picks its OpenAI-compatible adapter.
 AGENT_MODEL = os.environ.get("TIER3_AGENT_MODEL", "")
 # The SkillEvaluator commit the live pilot runs (v1.3.1). deploy/gvisor/host/5-code.sh installs it at
@@ -384,6 +388,18 @@ def evaluator_version(evaluator_dir: Path | None = None) -> dict:
     return {"version": out[-1], "commit": commit}
 
 
+def timeout_multiplier(raw: str | None = None) -> float:
+    """TIER3_TIMEOUT_MULTIPLIER as a number. Raises ValueError for anything but a finite number in (0, 4]."""
+    raw = TIMEOUT_MULTIPLIER if raw is None else raw
+    try:
+        value = float(raw)
+    except ValueError:
+        value = float("nan")
+    if not (0 < value <= MAX_TIMEOUT_MULTIPLIER):  # also false for nan
+        raise ValueError(f"TIER3_TIMEOUT_MULTIPLIER must be a number above 0 and at most {MAX_TIMEOUT_MULTIPLIER:g}")
+    return value
+
+
 def command(skill_dir: Path, out: Path, repo: str, commit: str) -> list[str]:
     """SkillEvaluator from its synced venv, with evalskills_gvisor installed there once (deploy/gvisor/README.md).
     Not `uv run`: that would sync, so the trial user would write to the evaluator's environment."""
@@ -398,6 +414,8 @@ def command(skill_dir: Path, out: Path, repo: str, commit: str) -> list[str]:
         ENV_MODE,
         "--n-attempts",
         N_ATTEMPTS,
+        "--timeout-multiplier",
+        repr(timeout_multiplier()),  # exact, so SkillEvaluator gets the value the record states (#295 review)
         "--evaluated-source-repository",
         repo,
         "--evaluated-source-revision",
