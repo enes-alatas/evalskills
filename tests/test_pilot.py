@@ -126,6 +126,7 @@ def test_a_failed_run_records_no_scores(tmp_path):
     assert rec["evaluator"] == {"version": "x", "commit": "y"}  # as read before the trials (#200)
     assert rec["egress"] == "open"  # what the trial could reach (#236)
     assert rec["agent_versions"] is None  # none found: not a guess from the pin (#281)
+    assert rec["timeout_multiplier"] == 1.0  # the run's limits, so runs on different ones aren't compared (#294)
     res["agent_versions"] = ["1.19.5"]
     assert pilot.record(row, 1, "pilot-r", res, {}, None, "t", ev_, egress="open")["agent_versions"] == ["1.19.5"]
 
@@ -150,6 +151,36 @@ def test_agent_model_is_passed_to_opencode(monkeypatch, tmp_path):
     assert cmd[cmd.index("--agent-model") + 1] == "opencode=openai/vendor/model"
 
 
+def test_the_timeout_multiplier_is_a_run_setting_passed_to_skillevaluator(monkeypatch, tmp_path):
+    """#294: the agent's 300 s was too short for the pilot's model, and changing it took a code change."""
+    cmd = tier3.command(tmp_path, tmp_path / "out", "a/b", "c" * 40)
+    assert cmd[cmd.index("--timeout-multiplier") + 1] == "1.0"  # the default, stated, not left implicit
+    monkeypatch.setattr(tier3, "TIMEOUT_MULTIPLIER", "1.2345678")
+    cmd = tier3.command(tmp_path, tmp_path / "out", "a/b", "c" * 40)
+    assert float(cmd[cmd.index("--timeout-multiplier") + 1]) == tier3.timeout_multiplier() == 1.2345678  # as recorded
+    assert tier3.timeout_multiplier("1.5") == 1.5
+
+
+@pytest.mark.parametrize("raw", ["0", "-1", "abc", "", "nan", "inf", "4.5"])
+def test_a_bad_timeout_multiplier_is_refused(raw):
+    with pytest.raises(ValueError, match="TIER3_TIMEOUT_MULTIPLIER"):
+        tier3.timeout_multiplier(raw)
+
+
+def test_a_bad_timeout_multiplier_stops_the_pilot_before_any_token(tmp_path, monkeypatch, capsys):
+    row = {"repo": "a/b", "skill_path": "s", "category": "c", "task_set": None, "repeats": 1}
+    monkeypatch.setattr(pilot, "load_skills", lambda: [row])
+    monkeypatch.setattr(pilot, "RECORDS", tmp_path / "results.jsonl")
+    pinned = {"version": tier3.SKILLEVALUATOR_PIN_VERSION, "commit": tier3.SKILLEVALUATOR_PIN}
+    monkeypatch.setattr(tier3, "evaluator_version", lambda: pinned)
+    monkeypatch.setattr(tier3, "TIMEOUT_MULTIPLIER", "2x")
+    issued = []
+    monkeypatch.setattr(pilot, "issue_token", lambda *a, **k: issued.append(a))
+    assert pilot.main(["--smoke"]) == 2
+    assert "TIER3_TIMEOUT_MULTIPLIER" in capsys.readouterr().err
+    assert issued == [] and not (tmp_path / "results.jsonl").exists()
+
+
 def test_a_crashed_run_is_recorded_failed_without_scores():
     row = {"repo": "a/b", "skill_path": "s", "category": "c", "task_set": None, "repeats": 1}
     evaluator = {"version": "x", "commit": "y"}
@@ -166,6 +197,7 @@ def test_a_crashed_run_is_recorded_failed_without_scores():
     assert (rec["status"], rec["scores"], rec["mode"]) == ("failed", None, "tier3")
     assert rec["evaluator"] == evaluator  # provenance as complete as a finished run's
     assert rec["egress"] == "allowlist"
+    assert rec["timeout_multiplier"] == 1.0
     assert rec["reason"].startswith("CalledProcessError")
 
 

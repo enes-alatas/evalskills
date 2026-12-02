@@ -71,6 +71,12 @@ judges now see the end of a long tool result as well as its start, such as a tes
 from 0.8.0 (E22 and earlier) and from v1.3.1 are not compared. Each record names its evaluator and, from v1.3.1, the
 agent versions Harbor found in its trials (`agent_versions`).
 
+From 2026-12-02 (#294), the pilot's step timeouts are a run setting, `TIER3_TIMEOUT_MULTIPLIER`. It scales every Harbor
+step timeout, the agent's 300 s included, and defaults to 1. On NVIDIA Build, a single model call took 170 s, and both
+arms of a smoke run hit the agent timeout (E25). A timed-out trial is `failed` and has no score. Each record states
+its `timeout_multiplier`. A longer limit gives the agent more time on the same case, so pilot results that ran on
+different multipliers are not compared.
+
 From 2026-11-20 (#236), the pilot's trials have open web access. The agent and the skill could reach any public
 site, including published solutions to the pilot's cases: QuixBugs' fixed programs are public. Until a pilot result
 can show the agent didn't look an answer up, read its lift as an upper bound on what the skill contributes, and not
