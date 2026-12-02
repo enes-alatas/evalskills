@@ -489,5 +489,10 @@
   call spent 170 s reasoning about the one-line fix: it found the right line and hadn't written the file when time
   ran out. 6 gateway requests, 32,771 prompt and 8,719 completion tokens. -> The step timeouts are a run setting,
   `TIER3_TIMEOUT_MULTIPLIER`, and each record states it (#294).
-- Three trials on opencode 1.19.5 ended without the crash after the agent's final step (#271): one finished and two
-  timed out. Three trials don't show the crash is gone. No record has a score.
+- **2026-12-02 15:30 UTC, recorded `inconclusive`**, on main `2d53ab4` with `TIER3_TIMEOUT_MULTIPLIER=2` (the agent
+  had 600 s). This was the first v1.3.1 run graded end to end: both arms finished and were graded. SkillEvaluator's
+  verdict was that the skill never activated, the same as on 0.8.0 (E17), so there's no lift and no score. The record
+  lists opencode `1.19.5` and a multiplier of 2.0. It made 20 gateway requests (128,117 prompt and 22,166 completion
+  tokens) and ran 753 s.
+- Five trials on opencode 1.19.5 ended without the crash after the agent's final step (#271): three finished and two
+  timed out. Five trials don't show the crash is gone. No record has a score.
