@@ -109,8 +109,11 @@ We don't write our own benchmark tasks. Cross-skill comparison would need a shar
 public benchmark, with its source and licence recorded. The first is a pilot for testing-debugging: six
 programs from QuixBugs (MIT CSAIL, 2017), graded with QuixBugs' own test cases (`shared-tasks/quixbugs-python/`).
 Its first live run (2026-11-30, E22) produced no result: crashes of the agent's harness voided four of its five runs,
-and the fifth also failed (an agent install failure and two unchecked agent exits). So it has no comparable score yet
-(#281).
+and the fifth also failed (an agent install failure and two unchecked agent exits) (#281). Its first run on v1.3.1
+(2026-12-03, E26) had no such crash, but still produced no result: in all five runs SkillEvaluator found that the
+agent never used the skill, and three of them also failed, on an agent timeout or a judge running out of time. So it
+has no comparable score yet. With this agent and model, a never-activated result on these cases says the agent
+didn't call the skill, not how well the skill works.
 
 ## Statuses
 

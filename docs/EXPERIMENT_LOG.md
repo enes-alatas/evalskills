@@ -496,3 +496,47 @@
   tokens) and ran 753 s.
 - Five trials on opencode 1.19.5 ended without the crash after the agent's final step (#271): three finished and two
   timed out. Five trials don't show the crash is gone. No record has a score.
+
+## E26 — the first full v1.3.1 pilot run: 4 completed, 7 inconclusive, 5 failed (2026-12-03, #121, #298)
+- On the host's code at `2d53ab4` (main `ec7edb2` adds only E25's last lines), SkillEvaluator v1.3.1 (`1b2782b7`),
+  nvidia/nemotron-3.5-super-vl-120b-a12b through the gateway, opencode under gVisor, open egress, and
+  `TIER3_TIMEOUT_MULTIPLIER=2` (the agent had 600 s). Every record lists opencode `1.19.5` and a multiplier of 2.0.
+- A smoke run of requesting-code-review (08:28 UTC) finished `completed`:
+  26 gateway requests, 165,309 prompt and 20,662 completion tokens, 688 s. So the full set ran after it, as the
+  runbook asks: 16 runs, 82 trials, in about 3.4 h. Gateway totals for the smoke and the 16 runs: 800 requests,
+  5,053,248 prompt and 707,813 completion tokens, with 0 unmetered and 0 refused.
+- Each record, as written. Scores are SkillEvaluator's overall quality (0-1), with skill and without, and the
+  difference, rounded to 2 places. Each lift is computed from the unrounded scores, so it can differ from the
+  rounded with minus without by 0.01.
+
+  | Skill | Cases | Runs | Status | With / without / lift |
+  | --- | --- | --- | --- | --- |
+  | systematic-debugging | QuixBugs (6) | 3 | `inconclusive` (never activated), then `failed` ×2 | — |
+  | debugging-and-error-recovery | QuixBugs (6) | 1 | `failed` | — |
+  | test-driven-development | QuixBugs (6) | 1 | `inconclusive` (never activated) | — |
+  | pdf | starter (1) | 1 | `inconclusive` (never activated) | — |
+  | xlsx | starter (1) | 1 | `failed` | — |
+  | code-review-and-quality | starter (1) | 3 | `completed`, `inconclusive` (never activated), `completed` | 0.94 / 0.44 / +0.50 (run 1); 0.64 / 0.58 / +0.07 (run 3) |
+  | requesting-code-review | starter (1) | 1 | `completed` | 0.51 / 0.38 / +0.13 |
+  | frontend-design | starter (1) | 3 | `completed`, then `inconclusive` ×2 (never activated) | 0.96 / 0.68 / +0.28 (run 1) |
+  | react-best-practices | starter (1) | 1 | `inconclusive` (never activated) | — |
+  | frontend-ui-engineering | starter (1) | 1 | `failed` | — |
+
+- **No trial crashed with opencode's EPIPE after the agent's final step** (#271). No record names it, and the failed
+  runs' logs don't mention it. On 0.8.0 it voided 4 of the 5 QuixBugs runs (E22).
+- **Why the 5 runs failed** (each record's reason is "no lift.json"; the cause is in its report):
+  - systematic-debugging runs 2 and 3: on one case each, SkillEvaluator's accuracy judge ran out of its time budget
+    ("LLM judge time budget exhausted"), so that attempt had no score and SkillEvaluator failed the run.
+  - debugging-and-error-recovery: one baseline trial hit the 600 s agent timeout.
+  - xlsx: the with-skill trial hit the 600 s agent timeout.
+  - frontend-ui-engineering: both trials hit the 600 s agent timeout.
+- **testing-debugging, the one comparable category, still has no result.** In all 5 QuixBugs runs, SkillEvaluator's
+  verdict is that the agent never used the skill: 2 runs are recorded `inconclusive` for it, and the 3 failed runs'
+  reports say the same of their graded cases. With this agent and model, the QuixBugs prompts don't lead it to call
+  any of the three skills (E19 checked one of them was installed and offered).
+- **The starter repeats spread widely.** code-review-and-quality's two completed runs gave +0.50 and +0.07, each on a
+  different model-written case. As in E22, each completed result is one case in one run, with open egress: a
+  smoke-sized check on that case, not a measure of what the skill adds. These v1.3.1 results aren't compared with
+  E22's 0.8.0 ones.
+- -> No pipeline change. The pilot's status is updated in METHODOLOGY. SkillEvaluator's judge time budget isn't a run
+  setting; it cut the grading of 2 of the 82 trials, and making it one would be its own issue.
