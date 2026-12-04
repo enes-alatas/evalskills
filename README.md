@@ -18,6 +18,7 @@ The pipeline: repository URL → skill discovery → evaluation queue → SkillE
   reports stay local and are never committed.
 - What the scores mean, and do not mean: `docs/METHODOLOGY.md`. The experiments behind those choices:
   `docs/EXPERIMENT_LOG.md`.
+- What we've found so far, in one place: `docs/REPORT.md`.
 
 ## Layout
 
