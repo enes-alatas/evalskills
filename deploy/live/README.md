@@ -102,6 +102,12 @@ python3 -I pipeline/live_pilot.py --dry-run          # the full plan: every case
 other value before it issues a token, and every record states the one it ran with. `TIER3_TIMEOUT` (3600 s) still
 bounds the whole run.
 
+`TIER3_JUDGE_BUDGET_SEC` (#300) is each LLM judge's time while a trial is graded. Unset, SkillEvaluator gives each
+180 s, and the record's `judge_budget_s` is null. Set, it's passed on as `SKILL_EVAL_LLM_JUDGE_BUDGET_SEC`, and must be
+above 0 and at most 180 s times `TIER3_TIMEOUT_MULTIPLIER`, so the three required judges still fit the verifier's
+step. E.g. `TIER3_TIMEOUT_MULTIPLIER=2 TIER3_JUDGE_BUDGET_SEC=360`. The pilot refuses any other value before it issues
+a token, and every record states the one it ran with.
+
 `tier3.py` refuses to start anywhere but the socket proxy with `--env-mode gvisor`, while the proxy reports the
 trial isolation broken, with a real provider key in its environment, or without a token. SkillEvaluator runs as the
 trial user (`TIER3_TRIAL_USER`, default `evals`) in a fresh folder under `TIER3_RUN_ROOT` (`/srv/evals/run`), and
