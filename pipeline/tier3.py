@@ -44,6 +44,11 @@ N_ATTEMPTS = os.environ.get("TIER3_N_ATTEMPTS", "1")
 # value a run used, and timeout_multiplier() refuses anything but a number in (0, MAX_TIMEOUT_MULTIPLIER].
 TIMEOUT_MULTIPLIER = os.environ.get("TIER3_TIMEOUT_MULTIPLIER", "1")
 MAX_TIMEOUT_MULTIPLIER = 4.0
+# Each LLM judge's wall-time budget while grading a trial (#300). SkillEvaluator v1.3.1 gives each 180 s, sized so its
+# three required judges and a minute of checks fit the verifier's 600 s step. Unset: its default, recorded as null.
+# Set: passed as SKILL_EVAL_LLM_JUDGE_BUDGET_SEC, at most 180 s times the timeout multiplier, so the judges still fit.
+JUDGE_BUDGET = os.environ.get("TIER3_JUDGE_BUDGET_SEC", "")
+JUDGE_BUDGET_PER_MULTIPLIER = 180.0
 # The agent's model, as the gateway lists it. OpenCode's "openai/" prefix picks its OpenAI-compatible adapter.
 AGENT_MODEL = os.environ.get("TIER3_AGENT_MODEL", "")
 # The SkillEvaluator commit the live pilot runs (v1.3.1). deploy/gvisor/host/5-code.sh installs it at
@@ -265,6 +270,9 @@ def trial_env(environ=os.environ, isolation=isolation_ok) -> dict:
     )
     if environ.get("SKILL_EVAL_LLM_MODEL"):
         env["SKILL_EVAL_LLM_MODEL"] = environ["SKILL_EVAL_LLM_MODEL"]
+    budget = judge_budget()
+    if budget is not None:  # SkillEvaluator hands it to the verifier; exact, as the record states it (#300)
+        env["SKILL_EVAL_LLM_JUDGE_BUDGET_SEC"] = repr(budget)
     return env
 
 
@@ -397,6 +405,25 @@ def timeout_multiplier(raw: str | None = None) -> float:
         value = float("nan")
     if not (0 < value <= MAX_TIMEOUT_MULTIPLIER):  # also false for nan
         raise ValueError(f"TIER3_TIMEOUT_MULTIPLIER must be a number above 0 and at most {MAX_TIMEOUT_MULTIPLIER:g}")
+    return value
+
+
+def judge_budget(raw: str | None = None, multiplier: float | None = None) -> float | None:
+    """TIER3_JUDGE_BUDGET_SEC as seconds, or None when unset (SkillEvaluator's own 180 s applies). Raises ValueError
+    for anything but a finite number above 0 and at most 180 s times the timeout multiplier."""
+    raw = (JUDGE_BUDGET if raw is None else raw).strip()
+    if not raw:
+        return None
+    cap = JUDGE_BUDGET_PER_MULTIPLIER * (timeout_multiplier() if multiplier is None else multiplier)
+    try:
+        value = float(raw)
+    except ValueError:
+        value = float("nan")
+    if not (0 < value <= cap):  # also false for nan
+        raise ValueError(
+            f"TIER3_JUDGE_BUDGET_SEC must be a number of seconds above 0 and at most {cap:g} "
+            f"({JUDGE_BUDGET_PER_MULTIPLIER:g} s times TIER3_TIMEOUT_MULTIPLIER), or unset"
+        )
     return value
 
 

@@ -77,6 +77,12 @@ arms of a smoke run hit the agent timeout (E25). A timed-out trial is `failed` a
 its `timeout_multiplier`. A longer limit gives the agent more time on the same case, so pilot results that ran on
 different multipliers are not compared.
 
+From 2026-12-04 (#300), each LLM judge's time while grading a pilot trial is a run setting too,
+`TIER3_JUDGE_BUDGET_SEC`. Unset, SkillEvaluator gives each judge 180 s. On NVIDIA Build, where the judge is the
+agent's model, the accuracy judge ran out of that on one case in each of two QuixBugs runs, and an attempt with no
+score fails the whole run (E26). The budget changes how long a judge may take, not what it's asked or how it scores.
+Each record states its `judge_budget_s` (null for SkillEvaluator's 180 s).
+
 From 2026-11-20 (#236), the pilot's trials have open web access. The agent and the skill could reach any public
 site, including published solutions to the pilot's cases: QuixBugs' fixed programs are public. Until a pilot result
 can show the agent didn't look an answer up, read its lift as an upper bound on what the skill contributes, and not

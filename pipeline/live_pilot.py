@@ -353,6 +353,7 @@ def record(
         "agent_versions": res.get("agent_versions"),  # as Harbor detected them in the trials (#281)
         "model": tier3.AGENT_MODEL or None,
         "timeout_multiplier": tier3.timeout_multiplier(),  # scales the agent's 300 s and every other step (#294)
+        "judge_budget_s": tier3.judge_budget(),  # each judge's time; null: SkillEvaluator's 180 s (#300)
         "judge_model": os.environ.get("SKILL_EVAL_LLM_MODEL") or None,
         "egress": egress,  # "open": the agent could reach public answers; lift is an upper bound (#236)
         "started_at": started,
@@ -393,6 +394,7 @@ def crashed(
         "agent": tier3.AGENT,
         "model": tier3.AGENT_MODEL or None,
         "timeout_multiplier": tier3.timeout_multiplier(),
+        "judge_budget_s": tier3.judge_budget(),
         "egress": egress,
         "started_at": started,
         "status": "failed",
@@ -516,6 +518,7 @@ def main(argv: list[str]) -> int:
         return 2
     try:  # a typo in a run setting must not cost a run (#294)
         tier3.timeout_multiplier()
+        tier3.judge_budget()  # after the multiplier, which bounds it (#300)
     except ValueError as e:
         print(f"pilot stopped: {e}.", file=sys.stderr)
         return 2

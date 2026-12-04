@@ -127,6 +127,7 @@ def test_a_failed_run_records_no_scores(tmp_path):
     assert rec["egress"] == "open"  # what the trial could reach (#236)
     assert rec["agent_versions"] is None  # none found: not a guess from the pin (#281)
     assert rec["timeout_multiplier"] == 1.0  # the run's limits, so runs on different ones aren't compared (#294)
+    assert rec["judge_budget_s"] is None  # unset: SkillEvaluator's own 180 s per judge (#300)
     res["agent_versions"] = ["1.19.5"]
     assert pilot.record(row, 1, "pilot-r", res, {}, None, "t", ev_, egress="open")["agent_versions"] == ["1.19.5"]
 
@@ -178,6 +179,62 @@ def test_a_bad_timeout_multiplier_stops_the_pilot_before_any_token(tmp_path, mon
     monkeypatch.setattr(pilot, "issue_token", lambda *a, **k: issued.append(a))
     assert pilot.main(["--smoke"]) == 2
     assert "TIER3_TIMEOUT_MULTIPLIER" in capsys.readouterr().err
+    assert issued == [] and not (tmp_path / "results.jsonl").exists()
+
+
+def test_the_judge_budget_is_a_run_setting_bounded_by_the_multiplier(monkeypatch):
+    """#300: SkillEvaluator's 180 s per judge failed two pilot runs on NVIDIA Build, and we never passed it on."""
+    assert tier3.judge_budget("") is None  # unset: SkillEvaluator's own default, recorded as null
+    assert tier3.judge_budget("180", multiplier=1.0) == 180.0
+    assert tier3.judge_budget("360", multiplier=2.0) == 360.0  # three judges still fit the scaled verifier step
+    with pytest.raises(ValueError, match="TIER3_JUDGE_BUDGET_SEC"):
+        tier3.judge_budget("181", multiplier=1.0)
+    monkeypatch.setattr(tier3, "TIMEOUT_MULTIPLIER", "2")
+    assert tier3.judge_budget("300.5") == 300.5  # the cap follows TIER3_TIMEOUT_MULTIPLIER
+
+
+@pytest.mark.parametrize("raw", ["0", "-1", "abc", "nan", "inf", "721"])
+def test_a_bad_judge_budget_is_refused(raw):
+    with pytest.raises(ValueError, match="TIER3_JUDGE_BUDGET_SEC"):
+        tier3.judge_budget(raw, multiplier=4.0)
+
+
+def test_the_judge_budget_reaches_skillevaluator_only_when_set(monkeypatch, tmp_path):
+    tok = tmp_path / "token"
+    tok.write_text("gw-test-0000-not-a-real-token\n")
+    environ = {
+        "DOCKER_HOST": tier3.EVALS_SOCKET,
+        "TIER3_GATEWAY_URL": "http://10.0.0.1:4000/v1",
+        "TIER3_GATEWAY_TOKEN_FILE": str(tok),
+    }
+    ok = lambda: (True, "ok")  # noqa: E731
+    assert "SKILL_EVAL_LLM_JUDGE_BUDGET_SEC" not in tier3.trial_env(environ, ok)
+    monkeypatch.setattr(tier3, "JUDGE_BUDGET", "300.25")
+    monkeypatch.setattr(tier3, "TIMEOUT_MULTIPLIER", "2")
+    env = tier3.trial_env(environ, ok)
+    assert float(env["SKILL_EVAL_LLM_JUDGE_BUDGET_SEC"]) == tier3.judge_budget() == 300.25  # as recorded
+
+
+def test_the_record_states_the_judge_budget(monkeypatch):
+    row = {"repo": "a/b", "skill_path": "s", "category": "c", "task_set": None, "repeats": 1}
+    rec = pilot.crashed(row, 1, "pilot-r", "why", None, "t", {"version": "x", "commit": "y"}, egress="open")
+    assert rec["judge_budget_s"] is None  # SkillEvaluator's default
+    monkeypatch.setattr(tier3, "JUDGE_BUDGET", "150")
+    rec = pilot.crashed(row, 1, "pilot-r", "why", None, "t", {"version": "x", "commit": "y"}, egress="open")
+    assert rec["judge_budget_s"] == 150.0
+
+
+def test_a_bad_judge_budget_stops_the_pilot_before_any_token(tmp_path, monkeypatch, capsys):
+    row = {"repo": "a/b", "skill_path": "s", "category": "c", "task_set": None, "repeats": 1}
+    monkeypatch.setattr(pilot, "load_skills", lambda: [row])
+    monkeypatch.setattr(pilot, "RECORDS", tmp_path / "results.jsonl")
+    pinned = {"version": tier3.SKILLEVALUATOR_PIN_VERSION, "commit": tier3.SKILLEVALUATOR_PIN}
+    monkeypatch.setattr(tier3, "evaluator_version", lambda: pinned)
+    monkeypatch.setattr(tier3, "JUDGE_BUDGET", "400")  # over 180 s at the default multiplier
+    issued = []
+    monkeypatch.setattr(pilot, "issue_token", lambda *a, **k: issued.append(a))
+    assert pilot.main(["--smoke"]) == 2
+    assert "TIER3_JUDGE_BUDGET_SEC" in capsys.readouterr().err
     assert issued == [] and not (tmp_path / "results.jsonl").exists()
 
 
