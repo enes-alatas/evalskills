@@ -27,7 +27,8 @@ services:
     user: "10002:10002"
     command: ["python3", "-I", "/opt/gateway/gateway.py", "serve", "--config", "/etc/evalskills/gateway.json"]
     volumes:
-      - ./gateway.json:/etc/evalskills/gateway.json:ro
+      # gateway.json (NVIDIA Build) unless 9-live.sh picks gateway.anthropic.json (EVALSKILLS_GATEWAY, #304)
+      - ./${EVALSKILLS_GATEWAY_CONFIG:-gateway.json}:/etc/evalskills/gateway.json:ro
       - gateway-state:/var/lib/evalskills-gateway   # caps and counters survive restarts
     # The only container that gets the model key (ADR-0008, #218). 9-live.sh reads it from the host's
     # /etc/evalskills/secrets/gateway.env with --env-file; gateway.py takes it out of its environment at start.

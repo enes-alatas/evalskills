@@ -106,6 +106,23 @@ def test_the_documented_pilot_model_is_the_one_the_gateway_allows():
     """#252: NVIDIA retired the first pilot model; every place that names the model must move together."""
     allowed = gw.load_config(str(LIVE / "gateway.json"))["allowed_models"]
     assert gw.load_config(str(ROOT / "gateway" / "config.example.json"))["allowed_models"] == allowed
+    claude = gw.load_config(str(LIVE / "gateway.anthropic.json"))["allowed_models"]  # #304
     for doc in (LIVE / "README.md", ROOT / "pipeline" / "live_pilot.py"):
         named = set(re.findall(r"(?:TIER3_AGENT_MODEL|SKILL_EVAL_LLM_MODEL)=(\S+)", doc.read_text()))
-        assert named and named <= set(allowed), doc
+        assert named and named <= set(allowed) | set(claude), doc
+
+
+def test_the_anthropic_gateway_differs_only_in_its_upstream():
+    """#304: the same gateway, caps and state, on Anthropic's OpenAI-compatible API, for the Claude plan only."""
+    nv = json.loads((LIVE / "gateway.json").read_text())
+    an = json.loads((LIVE / "gateway.anthropic.json").read_text())
+    assert an["upstream_base_url"] == "https://api.anthropic.com/v1"
+    assert an["allowed_models"] == ["claude-sonnet-5-5"]
+    assert set(nv) == set(an)
+    changed = {k for k in nv if nv[k] != an[k]}
+    assert changed == {"upstream_base_url", "allowed_models", "per_run_tokens", "per_day_requests"}
+    assert an["per_run_tokens"] == 1_500_000  # runaway run: ~$5 at E26's mix, $15 if all output; E26's max ~0.8M
+    assert an["per_day_requests"] == 4000  # the plan needs about 3,000 in a day
+    assert gw.load_config(str(LIVE / "gateway.anthropic.json"))["max_output_tokens"] == 4096
+    assert "key_file" not in an
+    assert "./${EVALSKILLS_GATEWAY_CONFIG:-gateway.json}:/etc/evalskills/gateway.json:ro" in service("gateway")

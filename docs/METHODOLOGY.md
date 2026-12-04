@@ -90,6 +90,13 @@ as a clean measure. Every pilot record says which it ran under: `egress` is `ope
 running proxy before each run. A tier beyond the pilot goes back to a short allowlist (ADR-0003, amended
 2026-11-20).
 
+From 2026-12-04 (#304), the pilot also runs on `claude-sonnet-5-5`, as agent and judge, within a $100 Anthropic
+budget Enes provides from his own account (operator-funded, not a sponsorship: ADR-0007, amended 2026-12-04). It
+follows its own plan (`pilot/claude.tsv`): fewer skills, each run many times, so a skill's lift can come with a
+spread and, where the run count allows, an interval. Its records name the model. Results on Claude and on Nemotron
+are never compared or merged, as for any two models (below). The NVIDIA trial terms above don't cover these runs;
+ADR-0007's rules on what the pilot publishes still do.
+
 A funded tier would keep one fixed agent and model per live column, so its scores are comparable only within that
 column. Models are never mixed into one score. A provider can retire a model, as NVIDIA did with the pilot's
 first one (E14). A result keeps the model it ran on, and a column whose model is retired starts over on its successor;

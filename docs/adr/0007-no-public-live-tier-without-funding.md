@@ -69,3 +69,20 @@ and decision 2's guard stays: the public build rejects any `mode: tier3` record.
 entries in `docs/EXPERIMENT_LOG.md`, which are now E22 onwards. A starter skill's per-skill score may be published even
 when it rests on one case in one completed run, which makes it that case's judge verdict in effect. It is labelled
 **starter**, with its case and run count beside it. Transcripts and raw reports stay private.
+
+**Amendment (2026-12-04, #304):** decided by Enes, 2026-12-04, by direct message. Decision 2 is widened: the
+internal pilot may also run on a paid model, `claude-sonnet-5-5` through Anthropic's OpenAI-compatible API, as both
+agent and judge, within a $100 budget.
+- The plan is `pilot/claude.tsv`: the three QuixBugs skills four runs each, and four starter skills twenty runs each.
+- The $100 is a spend limit on the key's workspace, set in the Anthropic Console. The gateway's caps are a second
+  line: 1.5M tokens a run, 4,000 requests a day.
+- The key is the gateway's alone, as a host-set env var (ADR-0004, ADR-0008). Trials and the judge get a run token.
+- It is still internal evaluation by us. No submission triggers a run, and decision 1 is unchanged.
+- Results on Claude and on Nemotron are never compared or merged (decision 4).
+- Enes confirmed the model, the plan and the caps on 2026-12-04, by direct message.
+- Claude results are published under the Nemotron pilot's rules: per-skill aggregates in the experiment log, none
+  on the board, transcripts and raw reports private. Decision 2's guard stays.
+- Enes funds the budget from his own Anthropic account. It is not a sponsorship: Anthropic chose no skill and has
+  no say in scoring, so decision 4's naming rule names no sponsor. Each write-up says the runs were
+  operator-funded.
+

@@ -11,16 +11,25 @@ set -eu
 . "$(dirname "$0")/common.sh"
 LIVE="$P/opt/evalskills/deploy/live"
 COMPOSE="$LIVE/compose.yaml"
+# The gateway has one upstream. EVALSKILLS_GATEWAY picks it (#304): nvidia (default) is NVIDIA Build with gateway.json
+# and the key in secrets/gateway.env; anthropic is Anthropic's OpenAI-compatible API with gateway.anthropic.json and
+# the key in secrets/gateway-anthropic.env. Nothing else is accepted.
+case "${EVALSKILLS_GATEWAY:-nvidia}" in
+  nvidia) GW_CONFIG=gateway.json KEY_FILE=gateway.env ;;
+  anthropic) GW_CONFIG=gateway.anthropic.json KEY_FILE=gateway-anthropic.env ;;
+  *) die "EVALSKILLS_GATEWAY must be nvidia or anthropic" ;;
+esac
 plan "  1. check that the model key's env file exists and the socket proxy is stopped
-  2. docker compose --env-file /etc/evalskills/secrets/gateway.env -f /opt/evalskills/deploy/live/compose.yaml
-     up -d --build --force-recreate, with this host's own
+  2. docker compose --env-file /etc/evalskills/secrets/$KEY_FILE -f /opt/evalskills/deploy/live/compose.yaml
+     up -d --build --force-recreate, with the gateway on $GW_CONFIG and this host's own
      addresses (deploy/live/host-addrs.sh, plus EVALSKILLS_DENY_EXTRA) as the egress proxy's --deny list
-  3. check that each container reads the checked-out gateway.json and egress-proxy.json
+  3. check that each container reads the checked-out $GW_CONFIG and egress-proxy.json
 Needs steps 3 and 5. Undo: 9-live-undo.sh"
-KEY_ENV="$P/etc/evalskills/secrets/gateway.env"
+KEY_ENV="$P/etc/evalskills/secrets/$KEY_FILE"
 [ -f "$KEY_ENV" ] || die "no model key env file: see deploy/live/README.md, step 1"
 [ -f "$COMPOSE" ] || die "no /opt/evalskills: run 5-code.sh first"
 systemctl is-active -q evalskills-docker-proxy 2>/dev/null && die "the socket proxy is running: stop it first"
+export EVALSKILLS_GATEWAY_CONFIG="$GW_CONFIG"
 EVALSKILLS_HOST_ADDRS=$(sh "$HERE/../../live/host-addrs.sh") || die "could not list this host's addresses"
 export EVALSKILLS_HOST_ADDRS
 # Shown here, on the operator's terminal, so a public address only a NAT knows can be seen to be missing. The proxy
@@ -28,9 +37,9 @@ export EVALSKILLS_HOST_ADDRS
 say "the egress proxy denies this host's addresses: $EVALSKILLS_HOST_ADDRS"
 say "if the host's public address isn't listed, run again with EVALSKILLS_DENY_EXTRA=<address>"
 docker compose --env-file "$KEY_ENV" -f "$COMPOSE" up -d --build --force-recreate
-for pair in evalskills-gateway:gateway.json evalskills-egress-proxy:egress-proxy.json; do
-  c=${pair%%:*} f=${pair#*:}
-  docker exec "$c" cat "/etc/evalskills/$f" | cmp -s - "$LIVE/$f" ||
+for pair in "evalskills-gateway:gateway.json:$GW_CONFIG" evalskills-egress-proxy:egress-proxy.json:egress-proxy.json; do
+  c=${pair%%:*} rest=${pair#*:} inside=${rest%%:*} f=${rest#*:}
+  docker exec "$c" cat "/etc/evalskills/$inside" | cmp -s - "$LIVE/$f" ||
     die "$c doesn't read the checked-out $f: check docker logs $c"
 done
-say "done: both read the checked-out config; docker logs evalskills-gateway should say listening"
+say "done: both read the checked-out config (gateway: $GW_CONFIG); docker logs evalskills-gateway should say listening"

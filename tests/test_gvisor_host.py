@@ -88,7 +88,8 @@ case "$n" in
       load) cat > /dev/null; touch "$S/image" ;;
       version) echo "${STUB_DOCKER_VERSION:-29.6.1}" ;;
       exec) cat "$S/exec_$2" ;;
-      compose) echo "compose env EVALSKILLS_HOST_ADDRS=${EVALSKILLS_HOST_ADDRS:-}" >> "$STUB_LOG" ;;
+      compose) echo "compose env EVALSKILLS_HOST_ADDRS=${EVALSKILLS_HOST_ADDRS:-}" >> "$STUB_LOG"
+        echo "compose env EVALSKILLS_GATEWAY_CONFIG=${EVALSKILLS_GATEWAY_CONFIG:-}" >> "$STUB_LOG" ;;
       info) [ -e "$S/no_runsc" ] && echo '{"runc":{}}' || echo '{"runc":{},"runsc":{}}' ;;
       network)
         case "$2" in
@@ -417,6 +418,27 @@ def test_live_step_recreates_the_gateway_and_proxy(host):
     assert {c for c in calls if c.startswith("docker exec")} == {
         f"docker exec {c} cat /etc/evalskills/{n}" for c, n in LIVE_CONFIGS
     }
+
+
+def test_live_step_puts_the_gateway_on_anthropic_only_when_asked(host):
+    """#304: one upstream at a time; the Anthropic key and config are picked together, by name, never by path."""
+    live_ready(host, "")
+    _, calls = host["run"]("9-live.sh", "--yes")
+    assert "compose env EVALSKILLS_GATEWAY_CONFIG=gateway.json" in calls  # NVIDIA Build stays the default
+    live = host["prefix"] / "opt/evalskills/deploy/live"
+    (live / "gateway.anthropic.json").write_text('{"anthropic": 1}\n')
+    (host["state"] / "exec_evalskills-gateway").write_text('{"anthropic": 1}\n')
+    p, calls = host["run"]("9-live.sh", "--yes", EVALSKILLS_GATEWAY="anthropic", check=False)
+    assert p.returncode == 1 and "no model key env file" in p.stderr  # its own key file, not NVIDIA's
+    assert not [c for c in calls if c.startswith("docker compose")]
+    (host["prefix"] / "etc/evalskills/secrets/gateway-anthropic.env").touch()
+    _, calls = host["run"]("9-live.sh", "--yes", EVALSKILLS_GATEWAY="anthropic")
+    env_file = host["prefix"] / "etc/evalskills/secrets/gateway-anthropic.env"
+    assert [c for c in calls if c.startswith(f"docker compose --env-file {env_file} -f ")]
+    assert "compose env EVALSKILLS_GATEWAY_CONFIG=gateway.anthropic.json" in calls
+    p, calls = host["run"]("9-live.sh", "--yes", EVALSKILLS_GATEWAY="../gateway", check=False)
+    assert p.returncode == 1 and "EVALSKILLS_GATEWAY must be nvidia or anthropic" in p.stderr
+    assert not [c for c in calls if c.startswith("docker compose")]
 
 
 @pytest.mark.parametrize("container,name", [*LIVE_CONFIGS])

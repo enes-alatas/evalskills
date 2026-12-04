@@ -1,0 +1,11 @@
+# The Claude plan (#304): the pilot on claude-sonnet-5-5 through the gateway, within Enes's $100 Anthropic budget.
+# Columns as skills.tsv: repo, skill_path, category, task_set ('-' = the skill's own cases), repeats. Fewer skills, more
+# repeats, so each gets enough scored case-runs for an interval: the three QuixBugs skills 4 runs each (6 cases a run),
+# and four starter skills 20 runs each (1 case a run, written afresh each time). Run with PILOT_SKILLS=claude.tsv.
+obra/superpowers	skills/systematic-debugging	testing-debugging	quixbugs-python	4
+addyosmani/agent-skills	skills/debugging-and-error-recovery	testing-debugging	quixbugs-python	4
+obra/superpowers	skills/test-driven-development	testing-debugging	quixbugs-python	4
+addyosmani/agent-skills	skills/code-review-and-quality	code-review	-	20
+obra/superpowers	skills/requesting-code-review	code-review	-	20
+anthropics/skills	skills/frontend-design	frontend	-	20
+vercel-labs/agent-skills	skills/react-best-practices	frontend	-	20
