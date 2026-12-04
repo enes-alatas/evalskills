@@ -11,6 +11,7 @@ runs as the trial user (tier3.TRIAL_USER), through the socket proxy:
   TIER3_GATEWAY_URL=http://evals-gateway:8443/v1 TIER3_AGENT_MODEL=nvidia/nemotron-3.5-super-vl-120b-a12b \\
   SKILL_EVAL_LLM_MODEL=nvidia/nemotron-3.5-super-vl-120b-a12b \\
   python3 -I pipeline/live_pilot.py [--only SLUG] [--smoke] [--dry-run]
+  PILOT_SKILLS=claude.tsv picks another plan in pilot/ (#304); skills.tsv is the default.
   python3 -I pipeline/live_pilot.py --cleanup          # after a hard kill only; see Stopping below
 
 --smoke is the fast check that comes before every full run (docs/CONVENTIONS.md, Live runs; #257): each selected skill
@@ -44,6 +45,9 @@ import evaluate as ev  # noqa: E402
 import tier3  # noqa: E402
 
 SKILLS = ev.ROOT / "pilot" / "skills.tsv"  # not under catalog/: the server reads every TSV there
+# Which plan in pilot/ a run follows (#304): a run setting, a bare file name there, never a path. skills.tsv is the
+# pilot's own; claude.tsv is the Claude plan, with fewer skills and more repeats.
+PILOT_SKILLS = os.environ.get("PILOT_SKILLS", "skills.tsv")
 RECORDS = ev.REPORTS / "pilot" / "results.jsonl"
 SMOKE_CASES = 1  # --smoke: the first case only (#257)
 GATEWAY = os.environ.get("PILOT_GATEWAY_CONTAINER", "evalskills-gateway")
@@ -52,6 +56,14 @@ GATEWAY_CONFIG = "/etc/evalskills/gateway.json"
 GATEWAY_STATE = "/var/lib/evalskills-gateway"
 EGRESS_PROXY = os.environ.get("PILOT_EGRESS_CONTAINER", "evalskills-egress-proxy")
 EGRESS_CONFIG = "/etc/evalskills/egress-proxy.json"
+
+
+def skills_file(raw: str | None = None) -> Path:
+    """PILOT_SKILLS as a plan file in pilot/. Raises ValueError for anything but an existing <name>.tsv there."""
+    raw = PILOT_SKILLS if raw is None else raw
+    if not re.fullmatch(r"[a-z0-9][a-z0-9-]*\.tsv", raw) or not (SKILLS.parent / raw).is_file():
+        raise ValueError(f"PILOT_SKILLS must name a plan file in pilot/, such as skills.tsv, not {raw!r}")
+    return SKILLS.parent / raw
 
 
 def load_skills(path: Path = SKILLS) -> list[dict]:
@@ -363,7 +375,7 @@ def record(
         "reason": reason,
         "scores": {k: agent.get(k) for k in ("with_skill", "without_skill", "lift")} if status == "completed" else None,
         "gateway": counts,
-        "cost_usd": None,  # the NVIDIA Build trial key is not billed; tokens are in "gateway"
+        "cost_usd": None,  # never estimated: the NVIDIA trial is unbilled; a Claude run is read off its console (#304)
         "report_dir": str(res["out"].relative_to(ev.ROOT)),
         "smoke": smoke,
     }
@@ -489,7 +501,12 @@ def main(argv: list[str]) -> int:
         return cleanup()
     only = argv[argv.index("--only") + 1] if "--only" in argv else None
     smoke = "--smoke" in argv
-    rows = [r for r in load_skills() if only in (None, slug(r))]
+    try:  # a typo in a run setting must not run the wrong plan (#304)
+        skills = skills_file()
+    except ValueError as e:
+        print(f"pilot stopped: {e}.", file=sys.stderr)
+        return 2
+    rows = [r for r in load_skills(skills) if only in (None, slug(r))]
     plan = [(r, i) for r in rows for i in range(1, (1 if smoke else r["repeats"]) + 1)]
     max_cases = SMOKE_CASES if smoke else None
     if "--dry-run" in argv:

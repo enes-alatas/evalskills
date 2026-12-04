@@ -45,6 +45,29 @@ def test_the_pilot_list_loads():
     assert sum(r["repeats"] for r in rows) == 16
 
 
+def test_the_claude_plan_loads_and_keeps_to_the_pilots_skills():
+    """#304: fewer skills, more repeats; every one already in the pilot, so the two runs share skills and cases."""
+    rows = pilot.load_skills(pilot.skills_file("claude.tsv"))
+    pilot_skills = {(r["repo"], r["skill_path"], r["task_set"]) for r in pilot.load_skills()}
+    assert {(r["repo"], r["skill_path"], r["task_set"]) for r in rows} <= pilot_skills
+    assert sum(r["repeats"] for r in rows) == 3 * 4 + 4 * 20
+
+
+def test_the_plan_is_a_run_setting_naming_a_file_in_pilot(monkeypatch):
+    assert pilot.skills_file() == pilot.SKILLS  # the default: the pilot's own list
+    assert pilot.skills_file("claude.tsv") == pilot.SKILLS.parent / "claude.tsv"
+    for raw in ("../catalog/batch2.tsv", "/etc/passwd", "claude", "missing.tsv", "Claude.tsv", ""):
+        with pytest.raises(ValueError, match="PILOT_SKILLS"):
+            pilot.skills_file(raw)
+
+
+def test_a_bad_plan_stops_the_pilot_before_anything(monkeypatch, capsys):
+    monkeypatch.setattr(pilot, "PILOT_SKILLS", "../skills.tsv")
+    monkeypatch.setattr(pilot, "issue_token", lambda *a, **k: pytest.fail("a token was issued"))
+    assert pilot.main(["--dry-run"]) == 2
+    assert "PILOT_SKILLS" in capsys.readouterr().err
+
+
 @pytest.mark.parametrize(
     "line",
     [
@@ -170,7 +193,7 @@ def test_a_bad_timeout_multiplier_is_refused(raw):
 
 def test_a_bad_timeout_multiplier_stops_the_pilot_before_any_token(tmp_path, monkeypatch, capsys):
     row = {"repo": "a/b", "skill_path": "s", "category": "c", "task_set": None, "repeats": 1}
-    monkeypatch.setattr(pilot, "load_skills", lambda: [row])
+    monkeypatch.setattr(pilot, "load_skills", lambda *a: [row])
     monkeypatch.setattr(pilot, "RECORDS", tmp_path / "results.jsonl")
     pinned = {"version": tier3.SKILLEVALUATOR_PIN_VERSION, "commit": tier3.SKILLEVALUATOR_PIN}
     monkeypatch.setattr(tier3, "evaluator_version", lambda: pinned)
@@ -226,7 +249,7 @@ def test_the_record_states_the_judge_budget(monkeypatch):
 
 def test_a_bad_judge_budget_stops_the_pilot_before_any_token(tmp_path, monkeypatch, capsys):
     row = {"repo": "a/b", "skill_path": "s", "category": "c", "task_set": None, "repeats": 1}
-    monkeypatch.setattr(pilot, "load_skills", lambda: [row])
+    monkeypatch.setattr(pilot, "load_skills", lambda *a: [row])
     monkeypatch.setattr(pilot, "RECORDS", tmp_path / "results.jsonl")
     pinned = {"version": tier3.SKILLEVALUATOR_PIN_VERSION, "commit": tier3.SKILLEVALUATOR_PIN}
     monkeypatch.setattr(tier3, "evaluator_version", lambda: pinned)
@@ -270,7 +293,7 @@ def test_a_same_day_rerun_gets_a_new_run_id():
 
 def test_no_gateway_stops_the_pilot_plainly(tmp_path, monkeypatch, capsys):
     row = {"repo": "a/b", "skill_path": "s", "category": "c", "task_set": None, "repeats": 1}
-    monkeypatch.setattr(pilot, "load_skills", lambda: [row])
+    monkeypatch.setattr(pilot, "load_skills", lambda *a: [row])
     monkeypatch.setattr(pilot, "RECORDS", tmp_path / "results.jsonl")
 
     def down(*a, **k):
@@ -291,7 +314,7 @@ def test_no_gateway_stops_the_pilot_plainly(tmp_path, monkeypatch, capsys):
 def test_no_evaluator_stops_the_pilot_before_any_token_or_trial(tmp_path, monkeypatch, capsys):
     """#200: the host run looked for SkillEvaluator at the workstation default and failed. It must stop up front."""
     row = {"repo": "a/b", "skill_path": "s", "category": "c", "task_set": None, "repeats": 1}
-    monkeypatch.setattr(pilot, "load_skills", lambda: [row])
+    monkeypatch.setattr(pilot, "load_skills", lambda *a: [row])
     monkeypatch.setattr(pilot, "RECORDS", tmp_path / "results.jsonl")
     monkeypatch.setattr(ev, "EVALUATOR_DIR", tmp_path / "missing")
     issued = []
@@ -306,7 +329,7 @@ def test_an_evaluator_off_the_pin_stops_the_pilot_before_any_token_or_trial(tmp_
     """#288: step 5 had stopped short, so the host ran 0.8.0 while the code expected v1.3.1. The proxy refused the old
     Dockerfile and the run was recorded unsupported, with a reason about the skill. It must stop up front instead."""
     row = {"repo": "a/b", "skill_path": "s", "category": "c", "task_set": None, "repeats": 1}
-    monkeypatch.setattr(pilot, "load_skills", lambda: [row])
+    monkeypatch.setattr(pilot, "load_skills", lambda *a: [row])
     monkeypatch.setattr(pilot, "RECORDS", tmp_path / "results.jsonl")
     monkeypatch.setattr(tier3, "evaluator_version", lambda: {"version": "0.8.0", "commit": "d136a597" + "0" * 32})
     issued = []
@@ -320,7 +343,7 @@ def test_an_evaluator_off_the_pin_stops_the_pilot_before_any_token_or_trial(tmp_
 def test_a_venv_left_on_another_version_stops_the_pilot(tmp_path, monkeypatch, capsys):
     """#289 review: a failed uv sync in step 5 leaves the checkout at the pin and the old version in .venv."""
     row = {"repo": "a/b", "skill_path": "s", "category": "c", "task_set": None, "repeats": 1}
-    monkeypatch.setattr(pilot, "load_skills", lambda: [row])
+    monkeypatch.setattr(pilot, "load_skills", lambda *a: [row])
     monkeypatch.setattr(pilot, "RECORDS", tmp_path / "results.jsonl")
     monkeypatch.setattr(tier3, "evaluator_version", lambda: {"version": "0.8.0", "commit": tier3.SKILLEVALUATOR_PIN})
     issued = []
@@ -657,7 +680,7 @@ def test_the_egress_mode_is_read_from_the_running_proxy(monkeypatch, config, mod
 
 def test_an_unreadable_egress_config_stops_the_pilot_before_any_token(tmp_path, monkeypatch, capsys):
     row = {"repo": "a/b", "skill_path": "s", "category": "c", "task_set": None, "repeats": 1}
-    monkeypatch.setattr(pilot, "load_skills", lambda: [row])
+    monkeypatch.setattr(pilot, "load_skills", lambda *a: [row])
     monkeypatch.setattr(pilot, "RECORDS", tmp_path / "results.jsonl")
     monkeypatch.setattr(
         tier3,
@@ -682,7 +705,7 @@ def smoke_pilot(tmp_path, monkeypatch, argv, refuse=False, during=None, code=0):
         {"repo": "a/b", "skill_path": "s", "category": "c", "task_set": "quixbugs-python", "repeats": 3},
         {"repo": "c/d", "skill_path": "t", "category": "c", "task_set": None, "repeats": 1},
     ]
-    monkeypatch.setattr(pilot, "load_skills", lambda: rows)
+    monkeypatch.setattr(pilot, "load_skills", lambda *a: rows)
     monkeypatch.setattr(pilot, "RECORDS", tmp_path / "results.jsonl")
     monkeypatch.setattr(
         tier3,
@@ -731,7 +754,7 @@ def test_a_full_run_keeps_every_repeat_and_case(tmp_path, monkeypatch):
 
 def test_the_dry_run_shows_what_a_smoke_run_would_do(tmp_path, monkeypatch, capsys):
     rows = [{"repo": "a/b", "skill_path": "s", "category": "c", "task_set": "quixbugs-python", "repeats": 3}]
-    monkeypatch.setattr(pilot, "load_skills", lambda: rows)
+    monkeypatch.setattr(pilot, "load_skills", lambda *a: rows)
     assert pilot.main(["--smoke", "--dry-run"]) == 0
     out = capsys.readouterr().out
     assert "(first 1 only)" in out and out.strip().endswith("1 runs, smoke: one case each, both arms")
@@ -783,7 +806,7 @@ def test_a_second_ctrl_c_or_sigterm_stops_the_current_trial_now(tmp_path, monkey
 
 def test_a_pilot_is_refused_while_another_holds_the_lock(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(pilot, "RECORDS", tmp_path / "pilot" / "results.jsonl")
-    monkeypatch.setattr(pilot, "load_skills", lambda: [{"repo": "a/b", "skill_path": "s", "repeats": 1}])
+    monkeypatch.setattr(pilot, "load_skills", lambda *a: [{"repo": "a/b", "skill_path": "s", "repeats": 1}])
     monkeypatch.setattr(
         tier3,
         "evaluator_version",
@@ -975,7 +998,7 @@ def test_waiting_for_the_proxy_ends_once_it_answers_or_after_the_timeout(tmp_pat
 def test_a_pilot_waits_for_the_proxy_and_stops_before_any_token(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(tier3, "wait_for_proxy", lambda *a, **k: False)
     monkeypatch.setattr(pilot, "RECORDS", tmp_path / "pilot" / "results.jsonl")
-    monkeypatch.setattr(pilot, "load_skills", lambda: [{"repo": "a/b", "skill_path": "s", "repeats": 1}])
+    monkeypatch.setattr(pilot, "load_skills", lambda *a: [{"repo": "a/b", "skill_path": "s", "repeats": 1}])
     monkeypatch.setattr(
         tier3,
         "evaluator_version",

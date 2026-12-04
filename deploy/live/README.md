@@ -6,7 +6,7 @@ Docker daemon, on their own network `evalskills-egress` (172.31.248.0/24), publi
 
 | Service | Port | Holds | Reaches |
 | --- | --- | --- | --- |
-| `gateway` (`gateway/gateway.py`), `172.31.248.2` | 8443 | the model key, as an env var the host sets for it alone (ADR-0008) | the upstream in `gateway.json` (NVIDIA Build) |
+| `gateway` (`gateway/gateway.py`), `172.31.248.2` | 8443 | the model key, as an env var the host sets for it alone (ADR-0008) | the upstream in `gateway.json` (NVIDIA Build), or in `gateway.anthropic.json` for the Claude plan (#304) |
 | `egress-proxy` (`gateway/egress_proxy.py`), `172.31.248.3` | 3128 | nothing | the hostnames in `egress-proxy.json`, public addresses only |
 
 The socket proxy attaches both to each trial's network, which is internal and has no address on the host, and names
@@ -43,6 +43,25 @@ them `evals-gateway` and `evals-proxy` in the trial. So a trial reaches these tw
    docker exec evalskills-gateway rm /var/lib/evalskills-gateway/RUN_ID.token
    ```
    `usage` shows each run's counts, and `revoke --run RUN_ID` ends a run.
+
+## The Claude plan (#304)
+The gateway has one upstream at a time. For the Claude plan it points at Anthropic's OpenAI-compatible API, with
+`gateway.anthropic.json` (`claude-sonnet-5-5` only) and its own key file. The trials, the socket proxy and every cap
+work as before. Before the first run, Enes sets a $100 spend limit on the key's workspace in the Anthropic Console:
+that is the hard cap. The gateway's caps are a second line: 1.5M tokens a run (about $5 at E26's prompt-to-output
+mix, up to $15 if it were all output) and 4,000 requests a day (ADR-0007, amended 2026-12-04).
+1. The Anthropic key, as in step 1, into its own file:
+   `(umask 077; read -rs K && printf 'GATEWAY_MODEL_KEY=%s\n' "$K" > /etc/evalskills/secrets/gateway-anthropic.env; unset K)`.
+2. `EVALSKILLS_GATEWAY=anthropic sh deploy/gvisor/host/9-live.sh`, then again with `--yes`. It recreates the gateway
+   on `gateway.anthropic.json` with that key, and checks the container reads it. `EVALSKILLS_GATEWAY` takes only
+   `nvidia` (the default) or `anthropic`.
+3. Run the pilot as below, with these in place of the NVIDIA model, smoke first as always:
+   ```
+   PILOT_SKILLS=claude.tsv TIER3_AGENT_MODEL=claude-sonnet-5-5 SKILL_EVAL_LLM_MODEL=claude-sonnet-5-5 ...
+   ```
+4. Back to NVIDIA Build: `sh deploy/gvisor/host/9-live.sh --yes` with no `EVALSKILLS_GATEWAY`.
+The gateway's counts are tokens, not dollars, and a record's `cost_usd` stays empty: the run's cost is read off the
+Anthropic Console and stated in the PR.
 
 ## Step-0 checks
 - From a trial container: the gateway answers `GET /v1/models` with a token, `https://registry.npmjs.org/` works
