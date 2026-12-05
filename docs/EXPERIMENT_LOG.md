@@ -540,3 +540,60 @@
   E22's 0.8.0 ones.
 - -> No pipeline change. The pilot's status is updated in METHODOLOGY. SkillEvaluator's judge time budget isn't a run
   setting; it cut the grading of 2 of the 82 trials, and making it one would be its own issue.
+
+## E27 — the pilot on Claude Sonnet 5.5: 60 completed, 12 inconclusive, 20 failed, $60.89 (2026-12-05, #304)
+- On the host's code at `ad08d48`, SkillEvaluator v1.3.1 (`1b2782b7`), `claude-sonnet-5-5` as agent and judge through
+  the gateway on Anthropic's OpenAI-compatible API (ADR-0007, amended 2026-12-04), opencode `1.19.5` under gVisor,
+  open egress, `TIER3_TIMEOUT_MULTIPLIER=2` (the agent had 600 s) and `TIER3_JUDGE_BUDGET_SEC=360`. The plan is
+  `pilot/claude.tsv`: the three QuixBugs skills 4 runs each, four starter skills 20 runs each. These results are
+  never compared or merged with E22-E26's on Nemotron.
+- A smoke run of requesting-code-review (2026-12-04 22:36 UTC) finished `completed` in 244 s: 20 requests, 146,976
+  prompt and 5,033 completion tokens, 0 unmetered. At list price ($2/$10 per MTok) that's $0.34 (146,976 × $2/M +
+  5,033 × $10/M). So the 92 runs followed from 22:48 UTC, in 10.7 h of run time.
+  Gateway totals for the 92: 2,536 requests, 20,573,394 prompt and 1,521,755 completion tokens, 0 unmetered and
+  0 refused. `cost_usd` stays null in each record (#304); the cost is read off the Anthropic Console.
+- **Cost: $60.89 on the Console**, the smoke included (Dec 4: $8.22, Dec 5: $52.67, all workspaces), under the
+  $100 limit. The daily split doesn't separate the smoke from the runs that followed it on Dec 4. The Console's token
+  counts for the two days, 21,082,895 input and 1,872,652 output, come to exactly $60.89 at list price, so no
+  caching discount applied.
+- **The gateway undercounts output.** For the smoke and the 92 runs together it counted 20,720,370 prompt and
+  1,526,788 completion tokens. Input is within 2% of the Console's, but the Console billed 345,864 more output
+  tokens (23% more than the gateway counted), most likely Sonnet 5.5's thinking tokens, which the OpenAI-compatible
+  usage chunk doesn't seem to report. So the gateway's per-run token cap bounds less than the billed spend on this
+  model, and the provider's spend limit is the cap that holds. #308 tracks it.
+- Per skill. Scores are SkillEvaluator's overall quality (0-1), means over the completed runs, rounded to 2 places;
+  the lift's spread and interval to 3. The lift is the mean of the per-run lifts, computed from unrounded scores, so
+  it can differ from the rounded with minus without by 0.01 (react-best-practices: 0.95 − 0.90, lift +0.06). Each
+  starter run is one case SkillEvaluator's autopilot wrote afresh from the SKILL.md, scored once per arm, so
+  the 20 runs are 20 different cases (METHODOLOGY). The interval is a t-interval on the 20 per-run lifts.
+
+  | Skill | Cases | Runs | Status | With / without / lift | Lift sd, 95% interval |
+  | --- | --- | --- | --- | --- | --- |
+  | systematic-debugging | QuixBugs (6) | 4 | `inconclusive` ×4 (never activated) | — | — |
+  | debugging-and-error-recovery | QuixBugs (6) | 4 | `inconclusive` ×4 (never activated) | — | — |
+  | test-driven-development | QuixBugs (6) | 4 | `inconclusive` ×4 (never activated) | — | — |
+  | code-review-and-quality | starter (1 per run) | 20 | `completed` ×20 | 0.78 / 0.55 / +0.23 | 0.146, [+0.162, +0.298] |
+  | requesting-code-review | starter (1 per run) | 20 | `completed` ×20 | 0.43 / 0.38 / +0.05 | 0.105, [+0.004, +0.102] |
+  | frontend-design | starter (1 per run) | 20 | `failed` ×20 | — | — |
+  | react-best-practices | starter (1 per run) | 20 | `completed` ×20 | 0.95 / 0.90 / +0.06 | 0.141, [−0.009, +0.123] |
+
+- **The scores take few distinct values.** code-review-and-quality scored 0.78 with the skill in all 20 runs, and
+  0.44 without in 12 of them; its lift is +0.33 in 12 runs and 0 in 5. requesting-code-review scored 0.38 without
+  the skill in 19 runs, and its lift is 0 in 11. react-best-practices scored 1.00 in both arms in 12 runs, so it sits
+  at the ceiling and its lift can't show much. With one case and one attempt per arm, a run's score moves in large
+  steps, and an interval over 20 of them describes those steps, not a smooth distribution.
+- **What the three intervals say, and don't.** code-review-and-quality's lift is above zero on Sonnet 5.5's own cases
+  for it. requesting-code-review's interval only just excludes zero, and react-best-practices' includes it. Each
+  reads as "on 20 cases Sonnet 5.5 wrote from this SKILL.md, graded by Sonnet 5.5, with open egress", which is
+  narrower than "what this skill adds": the case writer, the agent and the judge are one model, the skill's author
+  can steer its cases (METHODOLOGY), and open egress makes each lift an upper bound. No result is comparable across
+  skills.
+- **frontend-design failed all 20 runs**, each record's reason "no lift.json (exit 1)". In the one report read, the
+  without-skill trial finished and the with-skill trial hit the 600 s agent timeout ("Agent execution timed out after
+  600.0 seconds"), so SkillEvaluator had no with-skill score and failed the run. 19 of the 20 runs' logs name the
+  agent timeout (`AgentTimeoutError`); the 20th's cause wasn't read. The runs keep `failed` and no score.
+- **The QuixBugs prompts never led Sonnet 5.5 to use a skill either.** All 12 runs are `inconclusive`:
+  SkillEvaluator's verdict is that the agent never activated the skill. Nemotron did the same in E26. With either
+  model, the testing-debugging shared task set has produced no comparable score.
+- -> No pipeline change in this PR. METHODOLOGY's Claude and QuixBugs paragraphs say what this run showed. The
+  gateway's output undercount is #308.

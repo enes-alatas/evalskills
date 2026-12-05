@@ -95,7 +95,10 @@ budget Enes provides from his own account (operator-funded, not a sponsorship: A
 follows its own plan (`pilot/claude.tsv`): fewer skills, each run many times, so a skill's lift can come with a
 spread and, where the run count allows, an interval. Its records name the model. Results on Claude and on Nemotron
 are never compared or merged, as for any two models (below). The NVIDIA trial terms above don't cover these runs;
-ADR-0007's rules on what the pilot publishes still do.
+ADR-0007's rules on what the pilot publishes still do. Its first full run (2026-12-05, E27, $60.89) completed 60
+of 92 runs. On the three starter skills that completed, the lift over 20 runs came with an interval: above zero for
+one, only just above zero for one, and including zero for the third. Each still reads as one model's cases, graded
+by the same model, with open egress, so as an upper bound on that skill's own cases and never across skills.
 
 A funded tier would keep one fixed agent and model per live column, so its scores are comparable only within that
 column. Models are never mixed into one score. A provider can retire a model, as NVIDIA did with the pilot's
@@ -125,8 +128,9 @@ Its first live run (2026-11-30, E22) produced no result: crashes of the agent's 
 and the fifth also failed (an agent install failure and two unchecked agent exits) (#281). Its first run on v1.3.1
 (2026-12-03, E26) had no such crash, but still produced no result: in all five runs SkillEvaluator found that the
 agent never used the skill, and three of them also failed, on an agent timeout or a judge running out of time. So it
-has no comparable score yet. With this agent and model, a never-activated result on these cases says the agent
-didn't call the skill, not how well the skill works.
+has no comparable score yet. On Claude Sonnet 5.5 (2026-12-05, E27) all twelve runs were the same: never activated.
+With either model, a never-activated result on these cases says the agent didn't call the skill, not how well the
+skill works.
 
 ## Statuses
 
